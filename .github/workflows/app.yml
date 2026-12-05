@@ -1,0 +1,50 @@
+name: Brazzuca (APK)
+
+# Testa o repositório, compila o APK, assina com a chave guardada no servidor da Vetorial e publica a release 1.N.
+# A versão web (pasta web/) é publicada em /brazzuca/ pela publicação do vetorial-servidor.
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app
+  cancel-in-progress: false
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Testes (segurança e scripts)
+        run: |
+          for f in web/*.js; do node --check "$f"; done
+          node --test teste/*.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Compilar o APK
+        working-directory: android
+        run: VERSAO=${{ github.run_number }} gradle assembleRelease --no-daemon
+      - name: Assinar o APK
+        run: |
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk Brazzuca.apk
+          bash .github/assinar-apk.sh Brazzuca.apk
+      - name: Publicar a versão
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "1.${{ github.run_number }}" Brazzuca.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Brazzuca 1.${{ github.run_number }}" --notes "Android: baixe Brazzuca.apk. Quem já tem o app usa Atualizar o app, no fim do menu."

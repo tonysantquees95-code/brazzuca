@@ -1,0 +1,28 @@
+plugins { id "com.android.application" }
+
+// o número da versão vem da compilação no GitHub (cada APK instala por cima do anterior)
+def numero = (System.getenv("VERSAO") ?: "1") as int
+
+android {
+    namespace "com.vetorialtech.brazzuca"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.vetorialtech.brazzuca"
+        minSdk 24
+        targetSdk 35
+        versionCode numero
+        versionName "1.${numero}"
+    }
+    // os jogos são os mesmos arquivos da versão web
+    sourceSets { main { assets.srcDirs = ["../../web"] } }
+    buildTypes { release { minifyEnabled false } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation "androidx.core:core:1.13.1"
+    implementation "androidx.webkit:webkit:1.11.0"
+}

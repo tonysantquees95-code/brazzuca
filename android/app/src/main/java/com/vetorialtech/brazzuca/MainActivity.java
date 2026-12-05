@@ -1,0 +1,216 @@
+package com.vetorialtech.brazzuca;
+
+import android.app.Activity;
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.webkit.JavascriptInterface;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+
+import androidx.core.content.FileProvider;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.WebViewAssetLoader;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.security.MessageDigest;
+
+/** O Brazzuca é a versão web dentro de uma WebView; aqui ficam só as bordas da tela, o voltar e a atualização. */
+public class MainActivity extends Activity {
+    private static final String DOMINIO = "appassets.androidplatform.net";
+    private static final String INICIO = "https://" + DOMINIO + "/jogos/index.html";
+    private static final String CANAL = "https://venus-servidor.tonysantquees95.workers.dev/atualizacao?app=brazzuca-android";
+
+    private WebView web;
+    private volatile boolean baixando;
+
+    @Override
+    protected void onCreate(Bundle salvo) {
+        super.onCreate(salvo);
+        FrameLayout raiz = new FrameLayout(this);
+        raiz.setBackgroundColor(getColor(R.color.fundo));
+        web = new WebView(this);
+        web.setBackgroundColor(getColor(R.color.fundo));
+        raiz.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(raiz);
+        // o jogo fica sempre ENTRE a barra de notificações, a barra de navegação e o teclado
+        ViewCompat.setOnApplyWindowInsetsListener(raiz, (v, insets) -> {
+            Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
+            v.setPadding(b.left, b.top, b.right, b.bottom);
+            return WindowInsetsCompat.CONSUMED;
+        });
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        s.setTextZoom(100);
+
+        final WebViewAssetLoader arquivos = new WebViewAssetLoader.Builder()
+                .addPathHandler("/jogos/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+        web.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest pedido) {
+                return arquivos.shouldInterceptRequest(pedido.getUrl());
+            }
+
+            // só as páginas do próprio app abrem aqui dentro (a ponte BZApp nunca fica à mão de um site de fora)
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest pedido) {
+                Uri u = pedido.getUrl();
+                if (DOMINIO.equals(u.getHost())) return false;
+                if ("https".equals(u.getScheme())) abrirFora(new Intent(Intent.ACTION_VIEW, u));
+                return true;
+            }
+        });
+        web.addJavascriptInterface(new Ponte(), "BZApp");
+        web.loadUrl(INICIO);
+    }
+
+    private void abrirFora(Intent i) {
+        try {
+            startActivity(i);
+        } catch (ActivityNotFoundException semNavegador) {
+            // nada para abrir o endereço: fica no jogo
+        }
+    }
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.BZVoltar ? window.BZVoltar() : false", tratado -> {
+            if (!"true".equals(tratado)) finish();
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        web.onPause();
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+    }
+
+    private File apkBaixado() {
+        return new File(new File(getCacheDir(), "atualizacao"), "Brazzuca.apk");
+    }
+
+    private void avisar(String estado, int porcento) {
+        runOnUiThread(() -> web.evaluateJavascript("window.BZAtualizacao && window.BZAtualizacao('" + estado + "'," + porcento + ")", null));
+    }
+
+    private static HttpURLConnection abrir(String endereco) throws IOException {
+        HttpURLConnection c = (HttpURLConnection) new URL(endereco).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(30000);
+        if (c.getResponseCode() != 200) throw new IOException("resposta " + c.getResponseCode());
+        if (!"https".equals(c.getURL().getProtocol())) throw new IOException("sem https");
+        return c;
+    }
+
+    /** Pergunta ao servidor a versão mais nova; se houver, baixa o APK e confere o sha256. */
+    private void procurarEBaixar() {
+        try {
+            JSONObject nova;
+            try (InputStream in = abrir(CANAL).getInputStream()) {
+                ByteArrayOutputStream tudo = new ByteArrayOutputStream();
+                byte[] b = new byte[4096];
+                for (int n; (n = in.read(b)) > 0; ) tudo.write(b, 0, n);
+                nova = new JSONObject(tudo.toString("UTF-8"));
+            }
+            if (nova.getInt("numero") <= Versao.numero(this)) {
+                avisar("atual", 0);
+                return;
+            }
+            File destino = apkBaixado();
+            File pasta = destino.getParentFile();
+            if (pasta != null && !pasta.exists() && !pasta.mkdirs()) throw new IOException("sem pasta");
+            MessageDigest resumo = MessageDigest.getInstance("SHA-256");
+            HttpURLConnection c = abrir(nova.getString("url"));
+            long total = nova.optLong("tamanho", c.getContentLength()), feito = 0;
+            int ultimo = -1;
+            avisar("baixando", 0);
+            try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(destino)) {
+                byte[] b = new byte[65536];
+                for (int n; (n = in.read(b)) > 0; ) {
+                    out.write(b, 0, n);
+                    resumo.update(b, 0, n);
+                    feito += n;
+                    int p = total > 0 ? (int) Math.min(99, feito * 100 / total) : 0;
+                    if (p != ultimo) avisar("baixando", ultimo = p);
+                }
+            }
+            String esperado = nova.optString("sha256", "");
+            StringBuilder obtido = new StringBuilder();
+            for (byte x : resumo.digest()) obtido.append(String.format("%02x", x));
+            if (!esperado.isEmpty() && !esperado.equalsIgnoreCase(obtido.toString())) {
+                destino.delete();
+                throw new IOException("arquivo diferente");
+            }
+            avisar("pronto", 100);
+        } catch (Exception falha) {
+            avisar("erro", 0);
+        } finally {
+            baixando = false;
+        }
+    }
+
+    private final class Ponte {
+        @JavascriptInterface
+        public int versao() {
+            return Versao.numero(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void atualizar() {
+            if (baixando) return;
+            baixando = true;
+            new Thread(MainActivity.this::procurarEBaixar).start();
+        }
+
+        /** Só instala o arquivo que o próprio app baixou; o Android ainda pede a confirmação e confere a assinatura. */
+        @JavascriptInterface
+        public void instalar() {
+            runOnUiThread(() -> {
+                File apk = apkBaixado();
+                if (!apk.exists()) {
+                    avisar("erro", 0);
+                    return;
+                }
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    avisar("permissao", 0);
+                    abrirFora(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                    return;
+                }
+                Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", apk);
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(u, "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                abrirFora(i);
+            });
+        }
+    }
+}

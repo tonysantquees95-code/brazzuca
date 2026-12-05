@@ -1,0 +1,74 @@
+[
+ {
+  "regra": "html",
+  "arquivo": "web/index.html",
+  "trecho": "innerHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/index.html",
+  "trecho": "insertAdjacentHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/index.html",
+  "trecho": "outerHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/cartas.js",
+  "trecho": "innerHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/cartas.js",
+  "trecho": "insertAdjacentHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/fx.js",
+  "trecho": "innerHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/fx.js",
+  "trecho": "insertAdjacentHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/mesa.js",
+  "trecho": "insertAdjacentHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/numeros.js",
+  "trecho": "innerHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/numeros.js",
+  "trecho": "insertAdjacentHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/xadrez.js",
+  "trecho": "innerHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/xadrez.js",
+  "trecho": "insertAdjacentHTML",
+  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+ }
+]
