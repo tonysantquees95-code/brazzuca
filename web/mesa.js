@@ -70,30 +70,63 @@ body .domBacks i{position:relative;width:20px;height:34px;border-radius:7px;bord
 body .domBacks i:after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#d9a21e 55%,#6d4a08);box-shadow:0 1px 1px #000a}
 @media (prefers-reduced-motion:reduce){body .dom.drop{animation:none}}
 
-/* ===== tela na horizontal: painel de um lado, tabuleiro do outro ===== */
+/* ===== modo à vista, vez em destaque e nomes do 1x1 ===== */
+body .optwrap{display:flex;flex-direction:column;gap:6px;align-items:stretch;width:100%;max-width:520px;margin:0 auto}
+body .optwrap .modos{display:flex;gap:6px;padding:4px;border-radius:99px;background:#000b;border:2px solid #ffffff44;align-items:center}
+body .optwrap .modos button{flex:1 1 0;min-height:38px;padding:2px 8px;border-radius:99px;border:0;background:transparent;color:#fff;font-weight:900;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body .optwrap .modos button[aria-pressed=true]{background:var(--accent);color:#14100a;box-shadow:inset 0 2px 0 #fff6,0 2px 0 #0007}
+body .optwrap .modos button.nomes{flex:0 1 auto;max-width:46%;background:#ffffff1c;border:2px dashed #ffffff77;font-size:12.5px}
+body .optwrap .optbar{max-width:none}
+body .optwrap .optbar[hidden]{display:none}
+body #arcInfo.vez,body #jongVez.vez{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;padding:8px 16px;border-radius:16px;font-size:18px;font-weight:900;letter-spacing:.6px;color:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0008;text-shadow:0 2px 0 #0006;width:100%;max-width:520px;align-self:center;text-align:center;line-height:1.15}
+body .vez.v0{background:linear-gradient(#34a2ee,#1769ad)}
+body .vez.v1{background:linear-gradient(#f57c3f,#b84813)}
+body .vez i{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:#14100a;font-style:normal;display:grid;place-items:center;font-size:16px;text-shadow:none}
+body .vez small{flex-basis:100%;font-size:12.5px;font-weight:700;letter-spacing:0;opacity:.96}
+body #jongVez[hidden]{display:none}
+.nomesCx{display:flex;flex-direction:column;gap:12px}
+.nomesCx .nm{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:14px;border:3px solid #fff}
+.nomesCx .nm.n0{background:linear-gradient(#34a2ee55,#1769ad66)}
+.nomesCx .nm.n1{background:linear-gradient(#f57c3f55,#b8481366)}
+.nomesCx .nm span{flex:none;width:34px;height:34px;border-radius:50%;background:#fff;color:#14100a;display:grid;place-items:center;font-weight:900;font-size:18px}
+.nomesCx .nm input{flex:1;min-width:0;min-height:44px;border:0;border-radius:10px;padding:0 12px;font:inherit;font-weight:800;font-size:17px;color:#14100a;background:#fffdf4}
+@media (prefers-reduced-motion:no-preference){body .vez{animation:vezPulsa .5s ease-out}}
+@keyframes vezPulsa{from{scale:.92}60%{scale:1.04}}
 .dicaTela{display:block;color:#ffffffc4;font-size:12.5px;margin-top:6px}
+
+/* ===== tela na horizontal: painel de um lado (só o essencial), tabuleiro do outro ===== */
 @media (orientation:landscape) and (max-height:640px){
   :root{--tk:1.05}
-  body #arc{max-width:none;display:grid;grid-template-columns:minmax(230px,31%) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;
-    grid-template-areas:"top stage" "stats stage" "info stage" "bar stage" "fill stage";column-gap:10px;row-gap:6px}
+  body #arc,body #app{max-width:none;display:grid;grid-template-columns:minmax(250px,34%) minmax(0,1fr);column-gap:10px;row-gap:6px;align-content:start;overflow:hidden}
+  body #arc{grid-template-rows:auto auto auto auto 1fr;grid-template-areas:"top stage" "info stage" "stats stage" "bar stage" "fill stage"}
   body #arc>.top{grid-area:top}
-  body #arc>.stats{grid-area:stats;display:grid;grid-template-columns:1fr 1fr}
-  body #arc>#arcInfo{grid-area:info;align-self:start}
+  body #arc>#arcInfo{grid-area:info;align-self:start;width:100%;max-width:none}
+  body #arc>.stats{grid-area:stats;display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
   body #arc>#arcStage{grid-area:stage;min-height:0;max-height:100%}
-  body #arc>.bar{grid-area:bar}
-  body #app{max-width:none;display:grid;grid-template-columns:minmax(230px,31%) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;
-    grid-template-areas:"top area" "stats area" "level area" "say area" "bar area" "fill area";column-gap:10px;row-gap:6px}
+  body #arc>.bar{grid-area:bar;flex-wrap:wrap}
+  body #app{grid-template-rows:auto auto auto auto auto auto 1fr;grid-template-areas:"top area" "vez area" "stats area" "level area" "say area" "bar area" "fill area"}
   body #app>.top{grid-area:top}
-  body #app>#jongStats{grid-area:stats;display:grid;grid-template-columns:1fr 1fr}
+  body #app>#jongVez{grid-area:vez;width:100%;max-width:none}
+  body #app>#jongStats{grid-area:stats;display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
   body #app>#jongLevel{grid-area:level}
-  body #app>#say{grid-area:say}
+  body #app>#say{grid-area:say;min-height:0;font-size:12px;padding:4px 10px}
   body #app>#area{grid-area:area;min-height:0}
-  body #app>.bar{grid-area:bar}
+  body #app>.bar{grid-area:bar;flex-wrap:wrap}
+  body .bar button{flex:1 1 44%;min-height:42px}
+  body .bar .mudo{flex:0 0 52px}
+  body .stat{padding:2px 4px 3px}body .stat b{font-size:17px}body .stat small{font-size:10px}
+  body .top{padding:6px}body #arc header,body #app header{gap:6px}
+  body #arcInfo.vez,body #jongVez.vez{font-size:16px;padding:6px 10px}
+  /* modos e níveis em uma linha só, para sobrar altura ao tabuleiro */
+  body .optwrap{flex-direction:row;align-items:center;max-width:none;gap:6px}
+  body .optwrap .modos{flex:1 1 auto;min-width:0}
+  body .optwrap .optbar{flex:0 1 38%;min-width:0}
   #arc{--cw:66px}
   body #arcStage .domTable{max-width:none;width:94%!important;min-height:120px!important}
   body .domHand .dom.mine{--d:28px}
   body .domHand{padding:6px}
 }
+@media (orientation:landscape) and (max-height:440px){body #arc>.stats,body #app>#jongStats,body #app>#say{display:none}}
 `;
 document.body.insertAdjacentHTML('beforeend',`<style>${css}</style>`);
 })();

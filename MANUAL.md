@@ -24,6 +24,7 @@ Reverta o commit em `main`; sai uma versão nova, com número maior, que instala
 ## Movimentações importantes
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-06 | Modo (Solo/Computador/1x1) sempre à vista em botões; no 1x1 pede o nome dos dois jogadores (guardados no aparelho, valem em todos os jogos); faixa grande "VEZ DE <nome>" com grito na troca; painel horizontal enxuto sem botões sobrepostos | `web/index.html` (NOMES, optBar, info), `web/mesa.js`, `web/cartas.js`, `web/xadrez.js`, `web/numeros.js` |
 | 2026-12-06 | Orientação da tela: Ajustes › Tela (Automática, Vertical, Horizontal; só dentro do APK, guardada no aparelho). Na horizontal os jogos mostram painel à esquerda e tabuleiro à direita (CSS no fim de mesa.js). O manifesto não trava mais a tela; quem trava é `MainActivity.java` | web/mesa.js, web/fx.js, MainActivity.java, AndroidManifest.xml |
 | 2026-12-06 | Pedras de dominó em 3D (marfim com espessura, brilho, pino de latão, pontos fundos; mesa com peças maiores); perfil com 28 avatares e foto (guardada só no aparelho, JPEG 144x144); o APK abre a galeria para escolher a foto | web/mesa.js, web/avatares.js, web/perfil.js, MainActivity.java |
 | 2026-12-06 | Etapa 1: três adversários (Seu Zé fácil, Dona Rosa médio, Seu Joaquim difícil), gritos grandes nas jogadas, perfil com recordes (só no aparelho), abas Jogos/Perfil/Ajustes, Jong solo | web/perfil.js, fx.js, index.html |

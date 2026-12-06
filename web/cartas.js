@@ -76,7 +76,7 @@ function viracor(){
   draw(0,7);draw(1,7);
   while(!/^[0-9]$/.test(deck[deck.length-1].v))deck.unshift(deck.pop());
   pile.push(deck.pop());color=pile[0].c;
-  setPanel(()=>[['Tempo',sw.text],[duo?'Jog. 1':'Você',hands[0].length],[duo?'Jog. 2':'Seu Zé',hands[1].length],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
+  setPanel(()=>[['Tempo',sw.text],[duo?names(quem)[0]:'Você',hands[0].length],[duo?names(quem)[1]:'Seu Zé',hands[1].length],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
   const ze=el('span','tag'),table=el('div','mesa'),mid=el('div','row',table),colorTag=el('span','tag',table),act=el('div','chips'),mine=el('div','hand');
   const card=(c,tag,parent,cls='')=>{const e=el(tag,`crd vc c${c.c} ${cls}`,parent);const m=c.c<4?MARKS[c.c]:'';e.innerHTML=`<i>${m}</i><b>${c.v}</b>`;
     e.setAttribute('aria-label',`${c.v}${c.c<4?' '+COLORS[c.c]:' coringa'}`);return e};
@@ -147,7 +147,7 @@ function viracor(){
     const ok=h.map((c,i)=>i).filter(i=>(drawn===null||drawn===h[i])&&VC.can(h[i],top,color,h)).sort((a,b)=>(h[a].c===4)-(h[b].c===4));
     if(!ok.length){info('Nada serve: compre do monte');return FX.mark(mid.firstChild)}
     info(h.length===2?'Jogue esta, mas antes toque em Última!':'Boa carta para jogar');return FX.mark(mine.children[ok[0]])});
-  if(duo)handOff('Jogador 1 começa');else{render();info('Sua vez: mesma cor, mesmo número ou coringa')}
+  if(duo)handOff(who[0]+' começa');else{render();info('Sua vez: mesma cor, mesmo número ou coringa')}
 }
 
 /* ---------- truco ---------- */
@@ -188,7 +188,7 @@ function truco(){
   // fácil aceita quase tudo e nunca blefa; difícil corre na hora certa e aumenta mais
   const ZE={facil:{raise:.95,call:.9,accept:.25,bluff:0,random:.6,env:-3},medio:{raise:.82,call:.78,accept:.42,bluff:.06,random:0,env:0},dificil:{raise:.78,call:.72,accept:.5,bluff:.12,random:0,env:1}}[skill];
   const score=[0,0];let mano=0,H,vira,played,table,tricks,turn,level,holder,pending,env,over=false,blind=false,locked=false,handNo=0,noRaise=0,words='';
-  setPanel(()=>[['Tempo',sw.text],[duo?'Jog. 1':'Você',score[0]+'/'+V.target],[duo?'Jog. 2':'Seu Zé',score[1]+'/'+V.target],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
+  setPanel(()=>[['Tempo',sw.text],[duo?names(quem)[0]:'Você',score[0]+'/'+V.target],[duo?names(quem)[1]:'Seu Zé',score[1]+'/'+V.target],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
   const head=el('span','tag'),zeRow=el('div','row zecards'),felt=el('div','mesa'),mid=el('div','row',felt),marks=el('span','tag',felt),act=el('div','chips'),mine=el('div','hand');
   const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=()=>{sw.start();fn()}};
   const say=t=>{words=t;info(t)};

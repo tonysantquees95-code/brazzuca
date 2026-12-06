@@ -68,6 +68,7 @@ h1 span{color:#4fe08f;text-shadow:0 2px 0 #0b5a31,0 4px 6px #0009}
   <div class="p ze" id="pZe"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="27" r="17" fill="#b9784a"/><path d="M8 17h32l-3 4H11z" fill="#e8d6a8"/><path d="M13 17q1-13 11-13t11 13z" fill="#f4e6bd"/><path d="M13 14h22v3H13z" fill="#1f9d62"/><circle cx="18" cy="26" r="2" fill="#2a1c12"/><circle cx="30" cy="26" r="2" fill="#2a1c12"/><path d="M13 35q5-7 11-2 6-5 11 2-6 3-11-1-5 4-11 1z" fill="#eee"/></svg><div class="who"><small>Seu Zé</small><b id="sZe">0</b><span class="pips" id="cZe" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
 </div>
 </div>
+<div id="jongVez" hidden></div>
 <div class="stats" id="jongStats"></div>
 <div class="chips" id="jongLevel"></div>
 <div id="say" role="status" aria-live="polite"></div>
@@ -307,7 +308,23 @@ const {stopwatch,tiles:statTiles,result,clock}=window.BZUI;
 const jw=stopwatch(()=>!$('app').closest('body').classList.contains('inmenu')&&!document.body.classList.contains('inarc'));
 let jlv='medio';try{jlv=localStorage.getItem('bz-jong-nivel')||jlv}catch(e){}
 let jq='ze';try{jq=JSON.parse(localStorage.getItem('bz-jong-quem'))||jq}catch(e){}
-const duo=()=>jq==='1x1',solo=()=>jq==='solo',jname=w=>duo()?(w==='you'?'Jogador 1':'Jogador 2'):(w==='you'?'Você':'Seu Zé');
+/* nomes do 1x1: guardados no aparelho, valem para todos os jogos */
+const NOMES={
+  get(){let n={};try{n=JSON.parse(localStorage.getItem('bz-nomes'))||{}}catch(e){}
+    const l=x=>String(x||'').replace(/\s+/g,' ').trim().slice(0,12);
+    return[l(n.a)||'Jogador 1',l(n.b)||'Jogador 2']},
+  ask(done){
+    const cur=NOMES.get(),sheet=document.createElement('div'),box=document.createElement('div');sheet.className='folha';box.className='wood nomesCx';box.setAttribute('role','dialog');box.setAttribute('aria-label','Nomes dos jogadores');
+    const h=document.createElement('h2');h.textContent='Quem vai jogar?';box.append(h);
+    const campos=[0,1].map(i=>{const lb=document.createElement('label'),n=document.createElement('span'),inp=document.createElement('input');lb.className='nm n'+i;n.textContent=i+1;
+      inp.maxLength=12;inp.autocomplete='off';inp.placeholder='Jogador '+(i+1);inp.value=cur[i]==='Jogador '+(i+1)?'':cur[i];inp.setAttribute('aria-label','Nome do jogador '+(i+1));lb.append(n,inp);box.append(lb);return inp});
+    const go=document.createElement('button');go.type='button';go.className='go';go.textContent='Começar';
+    const no=document.createElement('button');no.type='button';no.className='no';no.textContent='Voltar';
+    go.onclick=()=>{const l=x=>x.value.replace(/\s+/g,' ').trim().slice(0,12);let a=l(campos[0])||'Jogador 1',b=l(campos[1])||'Jogador 2';if(a.toLowerCase()===b.toLowerCase())b=(b+' 2').slice(0,12);
+      try{localStorage.setItem('bz-nomes',JSON.stringify({a,b}))}catch(e){}sheet.remove();done&&done()};
+    no.onclick=()=>sheet.remove();box.append(go,no);sheet.append(box);document.body.appendChild(sheet);campos[0].focus()}
+};
+const duo=()=>jq==='1x1',solo=()=>jq==='solo',jname=w=>duo()?NOMES.get()[w==='you'?0:1]:(w==='you'?'Você':'Seu Zé');
 const lv=()=>duo()?'medio':jlv;
 const jkey=()=>(solo()?'bz-jong-solo':'bz-jong-recorde')+(jlv==='medio'?'':'-'+jlv);
 const jrecTxt=()=>duo()?'1x1':jrec()?jrec()+' pts':'—';
@@ -315,25 +332,35 @@ const jrec=()=>{try{return+localStorage.getItem(jkey())||0}catch(e){return 0}};
 const jongHud=()=>statTiles($('jongStats'),[['Tempo',jw.text],['Jogadas',g?g.moves:0],['Recorde',jrecTxt(),1]]);
 /* opções da partida: um botão mostra o que está valendo e abre a folha de escolhas */
 const QUEM={solo:'Solo',ze:'Contra o computador','1x1':'1x1 no celular'};
+const CURTO={solo:'Solo',ze:'Computador','1x1':'1x1'};
 function optBar(parent){
-  const bar=document.createElement('button'),groups=[];bar.type='button';bar.className='optbar';parent.appendChild(bar);
+  const wrap=document.createElement('div'),modos=document.createElement('div'),bar=document.createElement('button'),groups=[];
+  wrap.className='optwrap';modos.className='modos';modos.setAttribute('role','group');modos.setAttribute('aria-label','Modo de jogo');bar.type='button';bar.className='optbar';
+  wrap.append(modos,bar);parent.appendChild(wrap);
   const shown=d=>groups.filter(g=>!g.show||g.show(d));
   const now=()=>Object.fromEntries(groups.map(g=>[g.key,g.value]));
   const rotulo=(g,id,label,d)=>g.key==='nivel'&&d.quem==='ze'?window.BZP.PERS[id].n+' · '+label:label;
-  const draw=()=>{bar.innerHTML='<span data-nome></span><em>Mudar</em>';bar.firstChild.textContent=shown(now()).filter(g=>!(g.key==='quem'&&g.value==='ze')).map(g=>rotulo(g,g.value,g.options.find(o=>o[0]===g.value)[1],now())).join(' · ')};
+  const outros=d=>shown(d).filter(g=>g.key!=='quem');
+  const quem=()=>groups.find(g=>g.key==='quem');
+  const draw=()=>{const d=now(),q=quem(),o=outros(d);
+    modos.replaceChildren();
+    if(q){for(const [id] of q.options){const b=document.createElement('button');b.type='button';b.textContent=CURTO[id]||id;b.setAttribute('aria-pressed',q.value===id);
+        b.onclick=()=>{const troca=()=>{q.value=id;q.fn(id);draw()};if(id==='1x1')NOMES.ask(troca);else if(q.value!==id)troca()};modos.appendChild(b)}
+      if(q.value==='1x1'){const n=document.createElement('button');n.type='button';n.className='nomes';const [x,y]=NOMES.get();n.textContent=x+' × '+y;n.setAttribute('aria-label','Mudar os nomes dos jogadores');n.onclick=()=>NOMES.ask(()=>{q.fn(q.value);draw()});modos.appendChild(n)}}
+    bar.hidden=!o.length;bar.replaceChildren();const t=document.createElement('span');t.dataset.nome='';t.textContent=o.map(g=>rotulo(g,g.value,g.options.find(x=>x[0]===g.value)[1],d)).join(' · ');const em=document.createElement('em');em.textContent='Mudar';bar.append(t,em)};
   bar.onclick=()=>{
     const d=now(),sheet=document.createElement('div');sheet.className='folha';
     const paint=()=>{sheet.innerHTML='<div class="wood" role="dialog" aria-label="Opções da partida"><h2>Opções da partida</h2></div>';const box=sheet.firstChild;
-      for(const g of shown(d)){box.insertAdjacentHTML('beforeend',`<h3>${g.title}</h3>`);const row=document.createElement('div');row.className='chips';box.appendChild(row);
+      for(const g of outros(d)){box.insertAdjacentHTML('beforeend',`<h3>${g.title}</h3>`);const row=document.createElement('div');row.className='chips';box.appendChild(row);
         for(const [id,label] of g.options){const b=document.createElement('button');b.type='button';b.dataset.nome='';b.textContent=rotulo(g,id,label,d);b.setAttribute('aria-pressed',d[g.key]===id);b.onclick=()=>{d[g.key]=id;const y=box.scrollTop;paint();sheet.firstChild.scrollTop=y};row.appendChild(b)}}
       const go=document.createElement('button');go.type='button';go.className='go';go.textContent='Começar partida';box.appendChild(go);
       go.onclick=()=>{sheet.remove();for(const g of groups)if(d[g.key]!==g.value){g.value=d[g.key];g.fn(g.value)}draw()};
       const no=document.createElement('button');no.type='button';no.className='no';no.textContent='Voltar';box.appendChild(no);no.onclick=()=>sheet.remove()};
     paint();document.body.appendChild(sheet);
   };
-  return{bar,add(g){groups.push(g);draw()}};
+  return{bar:wrap,add(g){groups.push(g);draw()}};
 }
-window.BZOPT={optBar,QUEM};
+window.BZOPT={optBar,QUEM,NOMES};
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
 const load=()=>{try{return JSON.parse(localStorage.getItem('bj-ze'))||{v:0,d:0}}catch(e){return{v:0,d:0}}};
 const save=m=>{try{localStorage.setItem('bj-ze',JSON.stringify(m))}catch(e){}};
@@ -354,12 +381,13 @@ function newGame(){
   const m=load();
   names();
   $('pZe').style.display=solo()?'none':'';
-  if(solo())say('Mesa só sua: limpe tudo e faça combos para pontuar mais!');else say(duo()?'1x1 no mesmo celular: Jogador 1 começa!':m.v+m.d===0?'Chega mais! Aqui no meu boteco quem perde paga o café. Sua vez!':m.v>m.d?`Voltou? Você tá ${m.v} a ${m.d} em mim. Hoje eu tiro a diferença!`:m.v<m.d?`De novo? Tá ${m.d} a ${m.v} pra mim. Coragem, hein!`:`Empatados em ${m.v} a ${m.d}. Hoje desempata!`);
+  if(solo())say('Mesa só sua: limpe tudo e faça combos para pontuar mais!');else say(duo()?`1x1 no mesmo celular: ${NOMES.get()[0]} começa!`:m.v+m.d===0?'Chega mais! Aqui no meu boteco quem perde paga o café. Sua vez!':m.v>m.d?`Voltou? Você tá ${m.v} a ${m.d} em mim. Hoje eu tiro a diferença!`:m.v<m.d?`De novo? Tá ${m.d} a ${m.v} pra mim. Coragem, hein!`:`Empatados em ${m.v} a ${m.d}. Hoje desempata!`);
   $('dark').style.display='none';
   layout();startTurn('you',true);
 }
 const AV2='<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#e0662f"/><circle cx="24" cy="19" r="9" fill="#fff1d6"/><path d="M8 41q3-12 16-12t16 12q-7 7-16 7T8 41z" fill="#fff1d6"/></svg>';
 function names(){
+  ultimaJ='';
   window.BZP.definir(duo()?'facil':jlv);
   const z=$('pZe'),svg=z.querySelector('svg');
   if(duo())svg.outerHTML=AV2;else svg.replaceWith(window.BZP.face());
@@ -386,11 +414,17 @@ function render(){
   const p=$('power'),n=g.pw[g.turn],mine=g.turn==='you'||duo();p.disabled=(!g.armed&&n<=0)||g.over||!mine;p.classList.toggle('armed',g.armed);
   $('pText').textContent=g.armed?'Dupla ativada!':n<=0?(lv()==='dificil'?'Sem poder':'Poder usado'):lv()==='facil'&&mine?`Jogada dupla (${n})`:'Jogada dupla';
 }
+let ultimaJ='';
+function jongVez(who){const v=$('jongVez');if(solo()){v.hidden=true;return}
+  const dup=duo(),idx=who==='you'?0:1,nome=dup?NOMES.get()[idx]:who==='you'?'Você':'Seu Zé';
+  v.hidden=false;v.className='vez v'+idx;v.replaceChildren();const b=document.createElement('b');b.textContent=dup?'VEZ DE '+nome.toUpperCase():who==='you'?'SUA VEZ':'VEZ DO SEU ZÉ';v.append(b);
+  if(dup&&ultimaJ!==idx+nome){ultimaJ=idx+nome;window.BZP.grito(nome.toUpperCase(),{sub:'sua vez',tom:idx?'vermelho':'azul'})}}
 function startTurn(who,first){
   if(solo())who='you';
+  jongVez(who);
   g.turn=who;g.sel=null;g.armed=false;g.busy=who==='ze'&&!duo();
   $('dark').style.display='none';
-  if(duo()){if(!first)say(`Vez do ${jname(who)}!`)}
+  if(duo()){if(!first)say(`Vez de ${jname(who)}!`)}
   else if(who==='you'){
     g.myTurns++;
     if(jlv!=='facil'&&(g.myTurns===4||g.myTurns===11))say('Ih, a luz tá piscando... na sua próxima vez ela vai embora!');
@@ -653,7 +687,19 @@ button.cell:active{translate:0 4px}
 const {$,pick,shuffle,rnd,T,modal,guide,openMenu}=window.BZ;
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('bz-'+k))??d}catch(e){return d}};
 const put=(k,v)=>{try{localStorage.setItem('bz-'+k,JSON.stringify(v))}catch(e){}};
-const stage=$('arcStage'),info=t=>$('arcInfo').textContent=t;
+const stage=$('arcStage');
+let ultimaVez='';
+const esc=x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+function vezBanner(nome,idx,sub){const a=$('arcInfo');a.className='vez v'+idx;a.replaceChildren();
+  const dot=document.createElement('i'),b=document.createElement('b');dot.textContent=idx+1;b.textContent='VEZ DE '+nome.toUpperCase();a.append(dot,b);
+  if(sub){const sm=document.createElement('small');sm.textContent=sub;a.append(sm)}
+  if(ultimaVez!==idx+nome){ultimaVez=idx+nome;window.BZP.grito(nome.toUpperCase(),{sub:'sua vez',tom:idx?'vermelho':'azul'})}}
+// a vez de quem joga fica em destaque: no 1x1 com o nome (e um grito na troca), contra o computador "sua vez" / "vez do Seu Zé"
+const info=t=>{const a=$('arcInfo');a.className='';a.textContent=t;if(!t)return;
+  if(ctx.modo==='1x1'&&/vez d[eo] |, sua vez/i.test(t)){
+    const nm=NOMES.get();let idx=-1,best=1e9;nm.forEach((n,i)=>{const q=t.indexOf(n);if(q>=0&&(q<best||(q===best&&n.length>nm[idx].length))){best=q;idx=i}});
+    if(idx>=0){const n=nm[idx],resto=t.replace(new RegExp('Vez d[eo] '+esc(n)+'|'+esc(n)+', sua vez','i'),'').replace(/^[\s:·,.!]+|[\s:·,]+$/g,'');vezBanner(n,idx,resto)}
+  }else if(ctx.modo!=='1x1'){if(/^sua vez/i.test(t))a.className='vez v0';else if(/pensando/i.test(t))a.className='vez v1'}};
 const {stopwatch,tiles,result,clock}=window.BZUI;
 const sw=stopwatch(()=>!$('arc').hidden);
 let panel=()=>[];
@@ -662,7 +708,7 @@ const setPanel=f=>{panel=f;sw.reset(hud)};
 const el=(tag,cls,parent=stage)=>{const e=document.createElement(tag);if(cls)e.className=cls;parent.appendChild(e);return e};
 let timers=[],observer=null,cur=null;
 const later=(f,ms)=>timers.push(setTimeout(f,ms));
-const clear=()=>{window.BZFX.reset();timers.forEach(clearTimeout);timers=[];observer&&observer.disconnect();observer=null;stage.innerHTML='';sw.stop();$('modal').hidden=true;$('end').hidden=true};
+const clear=()=>{window.BZFX.reset();ultimaVez='';timers.forEach(clearTimeout);timers=[];observer&&observer.disconnect();observer=null;stage.innerHTML='';sw.stop();$('modal').hidden=true;$('end').hidden=true};
 // mede a caixa livre e entrega largura e altura sempre que ela mudar
 const fit=(box,fn)=>{observer=new ResizeObserver(()=>{if(box.clientWidth&&box.clientHeight)fn(box.clientWidth,box.clientHeight)});observer.observe(box)};
 const FX=window.BZFX;
@@ -672,7 +718,7 @@ const done=(kind,title,text,record,delay=700)=>{sw.stop();hud();const stats=pane
   window.BZP.registrar({id:cur.id,kind,modo:ctx.modo,nivel:ctx.nivel,ms:sw.ms,dica:FX.used});
   if(title==='Você venceu!'&&ctx.modo==='ze')text+=`<p>${pick(window.BZP.falas('win'))}</p>`;else if(title==='Seu Zé venceu')text+=`<p>${pick(window.BZP.falas('lose'))}</p>`;
   later(()=>result({kind,title,text,record,stats,again:start,menu:()=>$('arcBack').click()}),delay)};
-const {optBar,QUEM}=window.BZOPT;let opt=null;
+const {optBar,QUEM,NOMES}=window.BZOPT;let opt=null;
 function chips(options,value,fn,o){if(!opt||!opt.bar.isConnected)opt=optBar(stage);opt.add({options,value,fn,...o})}
 const LV=[['facil','Fácil'],['medio','Médio'],['dificil','Difícil']];
 // nível: vale a pena esconder no 1x1 quando ele só muda a força do Seu Zé
@@ -680,7 +726,7 @@ let ctx={modo:'solo',nivel:null};
 const levelChips=(id,value,vsOnly=true)=>(ctx.nivel=value,window.BZP.definir(value),chips(LV,value,v=>{put(id+'-nivel',v);start()},{key:'nivel',title:'Nível',show:vsOnly?d=>d.quem!=='1x1':null}));
 function modeChips(id,list){const saved=get(id+'-quem',list[0]),v=list.includes(saved)?saved:list[0];ctx.modo=v;
   chips(list.map(m=>[m,QUEM[m]]),v,x=>{put(id+'-quem',x);start()},{key:'quem',title:'Modo'});return v}
-const names=mode=>mode==='1x1'?['Jogador 1','Jogador 2']:['Você','Seu Zé'];
+const names=mode=>mode==='1x1'?NOMES.get():['Você','Seu Zé'];
 const modalOpen=()=>!$('modal').hidden||!!document.querySelector('.folha');
 // tela de "passe o celular": cobre a mesa até o outro jogador confirmar
 function cover(html){
@@ -783,7 +829,7 @@ function forcaPlay(word,cat,level,wr){
   const w=el('div');w.id='word';const k=el('div');k.id='keys';
   const isLetter=c=>/[A-Z]/.test(plain(c));
   const draw=reveal=>{w.innerHTML=letters.map(c=>{if(c===' ')return'<span style="width:100%"></span>';if(!isLetter(c))return`<b>${c}</b>`;const ok=hit.has(plain(c));return`<b class="${!ok&&reveal?'miss':''}">${ok||reveal?c:''}</b>`}).join('')};
-  const status=()=>{info(duo?`${who[g]} adivinha · ${cat?'Dica: '+cat:'Sem dica'}`:`${level==='dificil'?'Sem dica':'Dica: '+cat} · Vitórias seguidas: ${streak}`);hud()};
+  const status=()=>{info(duo?`Vez de ${who[g]}: adivinhe · ${cat?'Dica: '+cat:'Sem dica'}`:`${level==='dificil'?'Sem dica':'Dica: '+cat} · Vitórias seguidas: ${streak}`);hud()};
   function guess(l){
     if(over||keys[l].disabled)return;keys[l].disabled=true;sw.start();tries++;
     const ok=letters.some(c=>plain(c)===l);keys[l].className=ok?'hit':'no';
@@ -814,7 +860,7 @@ function memoria(){
   // chance de o Seu Zé guardar cada carta que aparece
   const keep={facil:.3,medio:.6,dificil:.92}[level];
   setPanel(()=>solo?[['Tempo',sw.text],['Jogadas',moves],['Pares',found+'/'+n],['Recorde',best||'—',1]]
-    :[['Tempo',sw.text],[duo?'Jog. 1':'Você',pairs[0]],[duo?'Jog. 2':'Seu Zé',pairs[1]],['Faltam',n-found,1]]);
+    :[['Tempo',sw.text],[duo?who[0]:'Você',pairs[0]],[duo?who[1]:'Seu Zé',pairs[1]],['Faltam',n-found,1]]);
   const status=()=>{info(solo?'Recorde: menos jogadas neste nível':!duo&&turn===1?'Vez do Seu Zé':duo?`Vez do ${who[turn]}: par certo joga de novo`:'Sua vez: par certo joga de novo');hud()};
   const hide=c=>{c.el.classList.add('back');c.el.setAttribute('aria-label','Carta virada')};
   const zeTurn=()=>!solo&&!duo&&turn===1;
@@ -901,7 +947,7 @@ function caca(){
   const TURN=30,pace={facil:30,medio:20,dificil:13}[level],score=[0,0];let turn=0,left=TURN,wait=pace,racing=false,over=false;
   const act=duo?el('div','chips'):null;
   setPanel(()=>solo?[['Tempo',sw.text],['Jogadas',moves],['Achadas',found+'/'+total],['Recorde',best?clock(best):'—',1]]
-    :duo?[['Vez',left+'s'],['Jog. 1',score[0]],['Jog. 2',score[1]],['Faltam',total-found,1]]
+    :duo?[['Vez',left+'s'],[who[0],score[0]],[who[1],score[1]],['Faltam',total-found,1]]
     :[['Tempo',sw.text],['Você',score[0]],['Seu Zé',score[1]],['Faltam',total-found,1]]);
   const status=()=>{info(duo?`Tema: ${theme} · Vez do ${who[turn]}`:`Tema: ${theme}`);hud()};
   function finish(){
@@ -987,7 +1033,7 @@ function domino(){
   let hidden=duo;
   const idx=w=>w==='v'?0:1,handOf=w=>w==='v'?hand:ze,other=w=>w==='v'?'z':'v';
   const count=el('div','domCount'),backs=el('div','domBacks'),table=el('div','fit domTable'),chain=el('div','domChain',table),act=el('div','chips'),mine=el('div','domHand');
-  setPanel(()=>[['Tempo',sw.text],[duo?'Jog. 1':'Você',sc.v+'/'+META],[duo?'Jog. 2':'Seu Zé',sc.z+'/'+META],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
+  setPanel(()=>[['Tempo',sw.text],[duo?who[0]:'Você',sc.v+'/'+META],[duo?who[1]:'Seu Zé',sc.z+'/'+META],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
   const tile=(t,cls,tag='span',parent)=>{const e=el(tag,'dom '+cls,parent);e.innerHTML=half(t[0])+half(t[1]);e.setAttribute('aria-label',`Pedra ${t[0]} e ${t[1]}`);return e};
   const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=fn};
   // reduz as pedras da mesa até a corrente toda caber
@@ -1007,7 +1053,7 @@ function domino(){
     }
     size();hud();
   }
-  const hint=()=>handOf(turn).some(t=>DOM.sides(t,line).length)?`${duo?who[idx(turn)]+', toque':'Sua vez: toque'} em uma pedra acesa`:pile.length?'Nada encaixa: compre do monte':'Nada encaixa: passe a vez';
+  const hint=()=>handOf(turn).some(t=>DOM.sides(t,line).length)?`${duo?'Vez de '+who[idx(turn)]+': toque':'Sua vez: toque'} em uma pedra acesa`:pile.length?'Nada encaixa: compre do monte':'Nada encaixa: passe a vez';
   // entrega o celular: esconde as mãos, mostra a mesa um instante e pede o outro jogador
   function handOff(note,text){
     hidden=true;render();info(note||'');
@@ -1146,7 +1192,7 @@ function damas(){
   levelChips('damas',level);
   const color=get('damas-cor','w'),me=duo?'w':color,zeSide=me==='w'?'b':'w';
   chips([['w','Claras'],['b','Vermelhas']],color,v=>{put('damas-cor',v);start()},{key:'cor',title:'Suas peças',show:d=>d.quem!=='1x1'});
-  const human=side=>duo||side===me,player=side=>side==='w'?'Jogador 1 (claras)':'Jogador 2 (vermelhas)';
+  const human=side=>duo||side===me,player=side=>side==='w'?NOMES.get()[0]+' (claras)':NOMES.get()[1]+' (vermelhas)';
   const box=el('div','fit'),grid=el('div','board8',box),act=el('div','chips');
   const undoBtn=el('button','',act);undoBtn.textContent='↶ Desfazer jogada';
   // as brancas sempre começam; o jogador vê as suas peças embaixo
@@ -1196,7 +1242,7 @@ function damas(){
   }
   function next(){
     legal=DAMAS.moves(board,turn);
-    if(!legal.length)return duo?end('win',`Jogador ${turn==='w'?2:1} venceu!`,`${player(turn)} ficou sem jogadas.`):turn===me?end('lose','Seu Zé venceu','Você ficou sem jogadas.'):end('win','Você venceu!','O Seu Zé ficou sem jogadas.');
+    if(!legal.length)return duo?end('win',`${NOMES.get()[turn==='w'?1:0]} venceu!`,`${player(turn)} ficou sem jogadas.`):turn===me?end('lose','Seu Zé venceu','Você ficou sem jogadas.'):end('win','Você venceu!','O Seu Zé ficou sem jogadas.');
     // 20 lances de dama de cada lado, sem captura nem avanço de pedra
     if(idle>=40)return end('draw','Empate!','Vinte lances de dama de cada lado sem capturar.');
     render();

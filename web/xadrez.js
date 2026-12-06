@@ -1,6 +1,6 @@
 // Xadrez com as regras completas
 (()=>{
-const {el,chips,info,setPanel,done,later,fit,get,put,sw,hud,clock,pick,shuffle,register,levelChips,modeChips,hint}=window.BZG;
+const {names,el,chips,info,setPanel,done,later,fit,get,put,sw,hud,clock,pick,shuffle,register,levelChips,modeChips,hint}=window.BZG;
 const FX=window.BZFX;
 const R=window.__bzR=window.__bzR||{};
 const restart=()=>document.getElementById('arcNew').click();
@@ -118,7 +118,7 @@ function xadrez(){
   const level=get('xadrez-nivel','medio'),color=get('xadrez-cor','w'),me=duo?'w':color,rk='xadrez-tempo-'+level;let best=get(rk,0);
   levelChips('xadrez',level);
   chips([['w','Brancas'],['b','Pretas']],color,v=>{put('xadrez-cor',v);restart()},{key:'cor',title:'Suas peças',show:d=>d.quem!=='1x1'});
-  const human=side=>duo||side===me,player=side=>side==='w'?'Jogador 1 (brancas)':'Jogador 2 (pretas)';
+  const human=side=>duo||side===me,player=side=>side==='w'?names('1x1')[0]+' (brancas)':names('1x1')[1]+' (pretas)';
   const box=el('div','fit'),grid=el('div','board8',box),act=el('div','chips');
   let s=START(),moves=[],sel=null,over=false,count=0,history=[],undone=false,last=null,fresh=false,promo=null;
   const seen={};const key=x=>x.b.join(',')+x.turn+x.castle+x.ep;
@@ -159,7 +159,7 @@ function xadrez(){
   }
   function next(){
     moves=legal(s);const k=key(s);seen[k]=(seen[k]||0)+1;const check=inCheck(s,s.turn);
-    if(!moves.length)return check&&duo?end('win',`Xeque-mate! Jogador ${s.turn==='w'?2:1} venceu`,`${player(s.turn)} levou mate.`):check?end(s.turn===me?'lose':'win','Xeque-mate!',s.turn===me?'O Seu Zé deu mate.':'Você deu mate no Seu Zé.'):end('draw','Empate!','Afogamento: sem jogada e sem xeque.');
+    if(!moves.length)return check&&duo?end('win',`Xeque-mate! ${names('1x1')[s.turn==='w'?1:0]} venceu`,`${player(s.turn)} levou mate.`):check?end(s.turn===me?'lose':'win','Xeque-mate!',s.turn===me?'O Seu Zé deu mate.':'Você deu mate no Seu Zé.'):end('draw','Empate!','Afogamento: sem jogada e sem xeque.');
     if(dead(s.b))return end('draw','Empate!','Não há material para dar mate.');
     if(s.half>=100)return end('draw','Empate!','Cinquenta lances sem captura nem peão.');
     if(seen[k]>=3)return end('draw','Empate!','A mesma posição se repetiu três vezes.');

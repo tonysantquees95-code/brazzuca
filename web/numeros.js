@@ -8,7 +8,7 @@ function versus(score,who,duo){
   if(a===b)return done('draw','Empate!',text);
   done(duo||w===0?'win':'lose',duo?`${who[w]} venceu!`:w===0?'Você venceu!':'Seu Zé venceu',text);
 }
-const scorePanel=(score,duo,left)=>[['Tempo',sw.text],[duo?'Jog. 1':'Você',score[0]],[duo?'Jog. 2':'Seu Zé',score[1]],['Faltam',left,1]];
+const scorePanel=(score,duo,left)=>[['Tempo',sw.text],[duo?window.BZG.names('1x1')[0]:'Você',score[0]],[duo?window.BZG.names('1x1')[1]:'Seu Zé',score[1]],['Faltam',left,1]];
 const R=window.__bzR=window.__bzR||{};
 document.body.insertAdjacentHTML('beforeend',`<style>
 .sdk,.enc{display:grid;background:var(--w2);padding:4px;border-radius:12px;box-shadow:0 5px 0 var(--w1),0 10px 0 var(--w2),0 20px 22px #000b;transform:rotateX(calc(10deg*var(--tk)))}
