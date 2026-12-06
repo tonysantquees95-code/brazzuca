@@ -67,10 +67,22 @@ function grito(texto,{tom='ouro',sub='',carta=null}={}){
 function calar(){if(caixa){caixa.className='';caixa.replaceChildren()}}
 
 /* ---------- perfil e recordes ---------- */
-const AVATARES=['#2388d6','#e0662f','#1f9d62','#8c4bc4','#d8365c','#c89410'];
-const avatar=i=>desenho(`<circle cx="24" cy="24" r="24" fill="${AVATARES[i]||AVATARES[0]}"/><circle cx="24" cy="19" r="9" fill="#fff1d6"/><path d="M8 41q3-12 16-12t16 12q-7 7-16 7T8 41z" fill="#fff1d6"/>`);
+const avatar=i=>desenho(window.BZAV.svg(i));
+const ICONES_FOTO={camera:'<path d="M8 16h8l3-5h10l3 5h8v23H8z"/><circle cx="24" cy="27" r="7"/>',lixo:'<path d="M10 14h28M18 14V9h12v5M14 14l2 26h16l2-26"/>'};
+// foto do jogador: guardada só neste aparelho, em JPEG pequeno (a leitura confere o formato antes de mostrar)
+const FOTO_OK=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]{20,60000}$/;
+const imagemFoto=(p,classe)=>{const f=el('img',{src:p.foto,alt:'',draggable:false});if(classe)f.className=classe;return f};
+const retrato=p=>p.foto&&FOTO_OK.test(p.foto)?imagemFoto(p):avatar(p.avatar);
+function lerFoto(arquivo){return new Promise((ok,erro)=>{
+  if(!arquivo||!/^image\//.test(arquivo.type))return erro(new Error('tipo'));
+  const url=URL.createObjectURL(arquivo),img=new Image();
+  img.onload=()=>{try{const L=144,c=document.createElement('canvas');c.width=c.height=L;const m=Math.min(img.naturalWidth,img.naturalHeight);
+    c.getContext('2d').drawImage(img,(img.naturalWidth-m)/2,(img.naturalHeight-m)/2,m,m,0,0,L,L);URL.revokeObjectURL(url);ok(c.toDataURL('image/jpeg',.82))}catch(e){URL.revokeObjectURL(url);erro(e)}};
+  img.onerror=()=>{URL.revokeObjectURL(url);erro(new Error('imagem'))};
+  img.src=url;
+})}
 const NOMES={jong:'Duelo Jong',velha:'Jogo da Velha',forca:'Forca',memoria:'Memória',caca:'Caça-palavras',domino:'Dominó',damas:'Damas',viracor:'Vira Cor',truco:'Truco',paciencia:'Paciência',xadrez:'Xadrez',sudoku:'Sudoku',encaixa:'Encaixa Números'};
-const vazio=()=>({nome:'',avatar:0,jogos:{},adv:{}});
+const vazio=()=>({nome:'',avatar:0,foto:'',jogos:{},adv:{}});
 function ler(){
   const p=Object.assign(vazio(),get('perfil',null)||{});
   if(!get('perfil',null)){try{const z=JSON.parse(localStorage.getItem('bj-ze'));if(z)p.adv.facil={v:z.v|0,d:z.d|0,e:0}}catch(e){}}
@@ -95,12 +107,20 @@ function pintar(){
   const tela=$('tabPerfil');if(!tela)return;
   const p=ler(),jogos=Object.entries(p.jogos).sort((a,b)=>b[1].n-a[1].n);
   const soma=k=>jogos.reduce((s,[,j])=>s+j[k],0);
-  const foto=el('div',{className:'pfoto'},[avatar(p.avatar)]);
+  const foto=el('div',{className:'pfoto'},[retrato(p)]);
   const nome=el('input',{id:'pfNome',value:p.nome,maxLength:16,placeholder:'Seu apelido',autocomplete:'off'});
   nome.setAttribute('aria-label','Seu apelido no jogo');
   nome.oninput=()=>{const q=ler();q.nome=nome.value.replace(/\s+/g,' ').slice(0,16);put('perfil',q)};
-  const cores=el('div',{className:'pcores'},AVATARES.map((c,i)=>{const b=el('button',{type:'button'},[avatar(i)]);b.setAttribute('aria-label','Avatar '+(i+1));b.setAttribute('aria-pressed',i===p.avatar);b.onclick=()=>{const q=ler();q.avatar=i;put('perfil',q);pintar()};return b}));
-  const topo=el('div',{className:'glass pcard'},[el('div',{className:'pid'},[foto,nome]),cores,el('div',{className:'stats'},[quadro('Partidas',soma('n')),quadro('Vitórias',soma('v')),quadro('Derrotas',soma('d'))])]);
+  const aviso=el('small',{className:'pfaviso',textContent:p.foto?'Sua foto aparece no lugar do avatar.':'Escolha um avatar ou use uma foto sua.'});aviso.setAttribute('role','status');
+  const arquivo=el('input',{type:'file',accept:'image/*',hidden:true});
+  arquivo.onchange=()=>{const f=arquivo.files&&arquivo.files[0];arquivo.value='';if(!f)return;
+    lerFoto(f).then(url=>{const q=ler();q.foto=url;put('perfil',q);pintar()},()=>{aviso.textContent='Não consegui abrir essa imagem. Tente outra foto.'})};
+  const btFoto=el('button',{type:'button',className:'pbt'},[desenho(ICONES_FOTO.camera),el('span',{textContent:p.foto?'Trocar foto':'Usar uma foto'})]);
+  btFoto.onclick=()=>arquivo.click();
+  const botoes=[btFoto];
+  if(p.foto){const rm=el('button',{type:'button',className:'pbt sec'},[desenho(ICONES_FOTO.lixo),el('span',{textContent:'Voltar ao avatar'})]);rm.onclick=()=>{const q=ler();q.foto='';put('perfil',q);pintar()};botoes.push(rm)}
+  const cores=el('div',{className:'pcores'},Array.from({length:window.BZAV.total},(_,i)=>{const b=el('button',{type:'button'},[avatar(i)]);b.setAttribute('aria-label',window.BZAV.nome(i));b.setAttribute('aria-pressed',!p.foto&&i===p.avatar);b.onclick=()=>{const q=ler();q.avatar=i;q.foto='';put('perfil',q);pintar()};return b}));
+  const topo=el('div',{className:'glass pcard'},[el('div',{className:'pid'},[foto,nome]),el('h3',{className:'psub',textContent:'Seu avatar'}),cores,el('div',{className:'pfotos'},[...botoes,arquivo]),aviso,el('div',{className:'stats'},[quadro('Partidas',soma('n')),quadro('Vitórias',soma('v')),quadro('Derrotas',soma('d'))])]);
   const donos=Object.entries(PERS).map(([n,q])=>{const a=p.adv[n]||{v:0,d:0,e:0};
     const c=el('div',{className:'glass dono'},[face(n),el('div',{},[el('b',{textContent:q.n}),el('small',{textContent:q.nivel+' · '+q.lema})]),el('em',{textContent:`${a.v} a ${a.d}`,title:'Suas vitórias a dele'})]);c.dataset.nome='';return c});
   const lista=jogos.length?jogos.map(([id,j],i)=>{
@@ -165,9 +185,17 @@ document.head.append(el('style',{textContent:`
 .pid{display:flex;align-items:center;gap:12px}
 .pfoto svg{width:64px;height:64px;display:block;border-radius:50%;border:3px solid var(--accent)}
 #pfNome{flex:1;min-width:0;min-height:46px;border-radius:12px;border:2px solid #ffffff55;background:#0008;color:#fff;padding:8px 12px;font:800 17px system-ui,sans-serif;user-select:text;-webkit-user-select:text}
-.pcores{display:flex;justify-content:space-between;gap:6px}
-.pcores button{padding:2px;border-radius:50%;border:3px solid transparent;flex:0 1 46px;min-width:0}
-.pcores button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 12px var(--accent)}
+.pfoto img{width:64px;height:64px;display:block;border-radius:50%;border:3px solid var(--accent);object-fit:cover}
+.psub{font-size:12.5px;font-weight:900;letter-spacing:1.5px;text-transform:uppercase;color:#ffffffc4;margin:2px 0 -4px}
+.pcores{display:grid;grid-template-columns:repeat(auto-fill,minmax(50px,1fr));gap:10px 8px;justify-items:center}
+.pcores button{padding:3px;border-radius:50%;border:3px solid transparent;width:100%;max-width:58px;min-width:0;transition:scale .12s}
+.pcores button[aria-pressed=true]{border-color:#fff;box-shadow:0 0 14px var(--accent);scale:1.06}
+.pfotos{display:flex;gap:10px;flex-wrap:wrap}
+.pbt{flex:1 1 150px;min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:14px;font-weight:900;font-size:14px;color:#14100a;background:linear-gradient(#ffe38a,#f0a818);box-shadow:inset 0 2px 0 #fff8,0 4px 0 #8a5a00}
+.pbt.sec{color:#fff;background:#ffffff14;border:2px solid #ffffff55;box-shadow:none}
+.pbt svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.pbt:active{translate:0 3px}
+.pfaviso{color:#ffffffc4;font-size:12.5px}
 .pcores svg{width:100%;aspect-ratio:1;display:block}
 .dono,.rec{display:flex;align-items:center;gap:12px;padding:10px 12px}
 .dono>svg{width:52px;height:52px;flex:none;border-radius:50%}
@@ -179,5 +207,5 @@ document.head.append(el('style',{textContent:`
 @media (min-width:700px){#menu .wrap{max-width:900px}#tabJogos{display:grid;grid-template-columns:repeat(4,1fr);align-items:stretch}#tabJogos>h2{grid-column:1/-1}#tabJogos>.hero{grid-column:span 4}#tabJogos>.mini{display:contents}#tabJogos .game{flex-direction:column;justify-content:center;text-align:center;grid-column:auto!important}#tabJogos .game em{margin:2px 0 0}#tabPerfil,#tabAjustes{max-width:620px;margin:0 auto}}
 `}));
 
-window.BZP={PERS,definir,atual,face,traduzir,get nivel(){return nivel},falas:ev=>atual().falas[ev]||PERS.facil.falas[ev],grito,calar,gritos,registrar,ler,pintar,irPara,get aba(){return aba},montarMenu};
+window.BZP={retrato,PERS,definir,atual,face,traduzir,get nivel(){return nivel},falas:ev=>atual().falas[ev]||PERS.facil.falas[ev],grito,calar,gritos,registrar,ler,pintar,irPara,get aba(){return aba},montarMenu};
 })();

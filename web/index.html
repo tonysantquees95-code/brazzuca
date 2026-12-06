@@ -222,6 +222,7 @@ h1 span{color:#4fe08f;text-shadow:0 2px 0 #0b5a31,0 4px 6px #0009}
 <div id="end" role="dialog" aria-modal="true" aria-labelledby="endTitle" hidden><div id="confetti" aria-hidden="true"></div>
 <div id="endCard"><div id="endArt" aria-hidden="true"></div><h2 id="endTitle"></h2><div id="endText"></div><div id="endBadge">★ NOVO RECORDE ★</div><div class="stats" id="endStats"></div><button id="endAgain">Jogar novamente</button><button id="endMenu">Voltar ao menu</button></div></div>
 <script src="fx.js"></script>
+<script src="avatares.js"></script>
 <script src="perfil.js"></script>
 <script>
 (()=>{
@@ -990,10 +991,10 @@ function domino(){
   const tile=(t,cls,tag='span',parent)=>{const e=el(tag,'dom '+cls,parent);e.innerHTML=half(t[0])+half(t[1]);e.setAttribute('aria-label',`Pedra ${t[0]} e ${t[1]}`);return e};
   const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=fn};
   // reduz as pedras da mesa até a corrente toda caber
-  const size=()=>{let s=22;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
+  const size=()=>{let s=40;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
   function render(){
     const view=duo?turn:'v',mineH=handOf(view),opp=handOf(other(view)),my=turn===view&&!over&&!hidden;
-    count.textContent=`Rodada ${round} · ${who[idx(other(view))]}: ${opp.length} pedras · Monte: ${pile.length}`;
+    count.textContent=`Rodada ${round} · ${who[idx(other(view))]}: ${opp.length} ${opp.length===1?'pedra':'pedras'} · Monte: ${pile.length}`;
     backs.innerHTML='<i></i>'.repeat(opp.length);
     chain.innerHTML='';line.forEach(t=>tile(t,(t[0]===t[1]?'double':'flat')+(t===fresh?' drop':''),'span',chain));fresh=null;
     if(!line.length)chain.textContent='Mesa vazia';

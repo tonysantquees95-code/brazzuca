@@ -5,7 +5,8 @@
 ## Onde fica cada coisa
 - `web/`: o app inteiro (HTML, CSS e JavaScript puros, sem etapa de montagem). O APK usa estes mesmos arquivos.
   - `index.html`: menu, temas, Duelo Jong e núcleo dos outros jogos. `mesa.js`, `numeros.js`, `cartas.js`, `xadrez.js`: os demais jogos.
-  - `perfil.js`: adversários (rostos e falas), gritos grandes, perfil e recordes, abas do menu.
+  - `perfil.js`: adversários (rostos e falas), gritos grandes, perfil (apelido, avatar, foto) e recordes, abas do menu.
+  - `avatares.js`: os 28 avatares (16 pessoas, 12 bichos e personagens) em SVG.
   - `fx.js`: sons, vibração, falas do Seu Zé e dicas.
   - `conta.js`: entrada com o Vetorial ID, Atualizar, Instalar (web), feedback, Sair e o voltar do Android.
 - `android/`: a casca Android (`MainActivity.java`: bordas da tela, voltar e atualização).
@@ -23,5 +24,6 @@ Reverta o commit em `main`; sai uma versão nova, com número maior, que instala
 ## Movimentações importantes
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-06 | Pedras de dominó em 3D (marfim com espessura, brilho, pino de latão, pontos fundos; mesa com peças maiores); perfil com 28 avatares e foto (guardada só no aparelho, JPEG 144x144); o APK abre a galeria para escolher a foto | web/mesa.js, web/avatares.js, web/perfil.js, MainActivity.java |
 | 2026-12-06 | Etapa 1: três adversários (Seu Zé fácil, Dona Rosa médio, Seu Joaquim difícil), gritos grandes nas jogadas, perfil com recordes (só no aparelho), abas Jogos/Perfil/Ajustes, Jong solo | web/perfil.js, fx.js, index.html |
 | 2026-12-05 | Primeiro APK e versão web, com Vetorial ID e Atualizar | web/, android/, app.yml |

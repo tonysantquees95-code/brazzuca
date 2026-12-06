@@ -8,6 +8,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -39,7 +41,10 @@ public class MainActivity extends Activity {
     private static final String INICIO = "https://" + DOMINIO + "/jogos/index.html";
     private static final String CANAL = "https://venus-servidor.tonysantquees95.workers.dev/atualizacao?app=brazzuca-android";
 
+    private static final int PEDIR_FOTO = 7;
+
     private WebView web;
+    private ValueCallback<Uri[]> escolhaFoto;
     private volatile boolean baixando;
 
     @Override
@@ -83,8 +88,39 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        // escolher a foto do perfil: abre só a galeria/arquivos de imagem do aparelho
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> retorno, FileChooserParams parametros) {
+                if (escolhaFoto != null) escolhaFoto.onReceiveValue(null);
+                escolhaFoto = retorno;
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try {
+                    startActivityForResult(Intent.createChooser(i, "Escolha uma foto"), PEDIR_FOTO);
+                } catch (ActivityNotFoundException semGaleria) {
+                    escolhaFoto = null;
+                    retorno.onReceiveValue(null);
+                }
+                return true;
+            }
+        });
         web.addJavascriptInterface(new Ponte(), "BZApp");
         web.loadUrl(INICIO);
+    }
+
+    @Override
+    protected void onActivityResult(int pedido, int resultado, Intent dados) {
+        if (pedido == PEDIR_FOTO) {
+            if (escolhaFoto != null) {
+                Uri[] escolhida = resultado == RESULT_OK && dados != null && dados.getData() != null ? new Uri[]{dados.getData()} : null;
+                escolhaFoto.onReceiveValue(escolhida);
+                escolhaFoto = null;
+            }
+            return;
+        }
+        super.onActivityResult(pedido, resultado, dados);
     }
 
     private void abrirFora(Intent i) {
