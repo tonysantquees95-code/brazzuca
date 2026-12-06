@@ -103,7 +103,7 @@ const atualizar=el('button',{className:'bzbt',type:'button',textContent:'Atualiz
 const feedback=el('button',{className:'bzbt sec',type:'button',textContent:'Enviar feedback / Reportar erro'});
 const sair=el('button',{className:'bzbt sec',type:'button',textContent:'Sair da conta'});
 const secao=el('div',{id:'bzsecao'},[el('div',{className:'bzc'},[quem,atualizar,barra,aviso,feedback,sair,el('p',{textContent:'Versão '+versao})])]);
-$('record').after(el('h2',{textContent:'Conta e app'}),secao);
+$('tabAjustes').append(el('h2',{textContent:'Conta e app'}),secao);
 feedback.onclick=()=>abrirFora(`${SERVIDOR}/feedback?app=brazzuca&v=${encodeURIComponent(versao)}&p=${nativo?'android':'web'}`);
 sair.onclick=async()=>{
   const t=ler('bz-token');gravar('bz-token','');gravar('bz-email','');mostrar();
@@ -132,6 +132,7 @@ if(!nativo&&!emTelaCheia){
   addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedido=e});
   addEventListener('appinstalled',()=>{botao.hidden=true;comoFazer.textContent=''});
   botao.onclick=async()=>{
+    if(!pedido)window.BZP.irPara('ajustes');
     if(pedido){pedido.prompt();await pedido.userChoice;pedido=null;return}
     comoFazer.textContent=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'No Safari: toque em Compartilhar e em “Adicionar à Tela de Início”.':'No menu ⋮ do navegador, toque em “Adicionar à tela inicial”.';
     secao.scrollIntoView({behavior:'smooth',block:'center'});
@@ -142,6 +143,7 @@ if(!nativo&&!emTelaCheia){
 // ---------------------------------------------------------------- voltar do aparelho: anda uma tela; no menu, deixa o Android fechar
 window.BZVoltar=()=>{
   if(!portao.hidden){if(criando){modo(false);return true}return false}
+  if(!$('menu').hidden&&window.BZP.aba!=='jogos'){window.BZP.irPara('jogos');return true}
   if(!$('end').hidden){$('endMenu').click();return true}
   const emJogo=document.body.classList.contains('inarc');
   if(emJogo){$('arcBack').click();return true}

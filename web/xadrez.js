@@ -149,6 +149,9 @@ function xadrez(){
     if(human(s.turn)){sw.start();count++;history.push({s,last,seen:{...seen}})}
     const cap=!!s.b[m.to]||!!m.passant;FX.play(cap?'captura':'peca');if(cap){FX.burst(cells[m.to]);if(!duo)FX.ze(s.turn===me?'voce':'zebom',.6)}
     s=apply(s,m);last=m;sel=null;fresh=true;next();
+    if(over){if(inCheck(s,s.turn)&&!moves.length)window.BZP.grito('XEQUE-MATE!',{tom:'vermelho'})}
+    else if(inCheck(s,s.turn))window.BZP.grito('XEQUE!',{tom:'vermelho'});
+    else if(m.promo)window.BZP.grito('PROMOVEU!',{tom:'azul'});
   }
   function end(kind,title,text){
     over=true;sw.stop();render();info(title);const record=!duo&&kind==='win'&&!undone&&!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
