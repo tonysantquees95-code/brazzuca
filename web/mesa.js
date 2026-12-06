@@ -69,6 +69,31 @@ body .domBacks i{position:relative;width:20px;height:34px;border-radius:7px;bord
   box-shadow:inset 0 1px 0 #ffffff55,0 1px 0 #7a5530,0 2px 0 #55361c,0 3px 0 #33200f,0 4px 0 #1a0e06,0 8px 6px #000b}
 body .domBacks i:after{content:"";position:absolute;left:50%;top:50%;width:7px;height:7px;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff7c4,#d9a21e 55%,#6d4a08);box-shadow:0 1px 1px #000a}
 @media (prefers-reduced-motion:reduce){body .dom.drop{animation:none}}
+
+/* ===== tela na horizontal: painel de um lado, tabuleiro do outro ===== */
+.dicaTela{display:block;color:#ffffffc4;font-size:12.5px;margin-top:6px}
+@media (orientation:landscape) and (max-height:640px){
+  :root{--tk:1.05}
+  body #arc{max-width:none;display:grid;grid-template-columns:minmax(230px,31%) minmax(0,1fr);grid-template-rows:auto auto auto auto 1fr;
+    grid-template-areas:"top stage" "stats stage" "info stage" "bar stage" "fill stage";column-gap:10px;row-gap:6px}
+  body #arc>.top{grid-area:top}
+  body #arc>.stats{grid-area:stats;display:grid;grid-template-columns:1fr 1fr}
+  body #arc>#arcInfo{grid-area:info;align-self:start}
+  body #arc>#arcStage{grid-area:stage;min-height:0;max-height:100%}
+  body #arc>.bar{grid-area:bar}
+  body #app{max-width:none;display:grid;grid-template-columns:minmax(230px,31%) minmax(0,1fr);grid-template-rows:auto auto auto auto auto 1fr;
+    grid-template-areas:"top area" "stats area" "level area" "say area" "bar area" "fill area";column-gap:10px;row-gap:6px}
+  body #app>.top{grid-area:top}
+  body #app>#jongStats{grid-area:stats;display:grid;grid-template-columns:1fr 1fr}
+  body #app>#jongLevel{grid-area:level}
+  body #app>#say{grid-area:say}
+  body #app>#area{grid-area:area;min-height:0}
+  body #app>.bar{grid-area:bar}
+  #arc{--cw:66px}
+  body #arcStage .domTable{max-width:none;width:94%!important;min-height:120px!important}
+  body .domHand .dom.mine{--d:28px}
+  body .domHand{padding:6px}
+}
 `;
 document.body.insertAdjacentHTML('beforeend',`<style>${css}</style>`);
 })();

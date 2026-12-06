@@ -3,6 +3,8 @@ package com.vetorialtech.brazzuca;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ActivityInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -56,6 +58,7 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(getColor(R.color.fundo));
         raiz.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         setContentView(raiz);
+        aplicarOrientacao(getSharedPreferences("brazzuca", MODE_PRIVATE).getString("orientacao", "vertical"));
         // o jogo fica sempre ENTRE a barra de notificações, a barra de navegação e o teclado
         ViewCompat.setOnApplyWindowInsetsListener(raiz, (v, insets) -> {
             Insets b = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout() | WindowInsetsCompat.Type.ime());
@@ -121,6 +124,14 @@ public class MainActivity extends Activity {
             return;
         }
         super.onActivityResult(pedido, resultado, dados);
+    }
+
+    /** auto = segue o giro do aparelho; vertical e horizontal travam a tela do jogo. */
+    private void aplicarOrientacao(String modo) {
+        int o = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
+        if ("vertical".equals(modo)) o = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT;
+        else if ("horizontal".equals(modo)) o = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE;
+        setRequestedOrientation(o);
     }
 
     private void abrirFora(Intent i) {
@@ -218,6 +229,19 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public int versao() {
             return Versao.numero(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public String orientacaoAtual() {
+            return getSharedPreferences("brazzuca", MODE_PRIVATE).getString("orientacao", "vertical");
+        }
+
+        @JavascriptInterface
+        public void orientacao(String modo) {
+            if (!"auto".equals(modo) && !"vertical".equals(modo) && !"horizontal".equals(modo)) return;
+            SharedPreferences.Editor e = getSharedPreferences("brazzuca", MODE_PRIVATE).edit();
+            e.putString("orientacao", modo).apply();
+            runOnUiThread(() -> aplicarOrientacao(modo));
         }
 
         @JavascriptInterface

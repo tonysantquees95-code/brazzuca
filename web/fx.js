@@ -73,6 +73,20 @@ function setup(){
   const box=document.getElementById('ajustes');
   for(const [k,label] of [['som','Som'],['vib','Vibração'],['ze','Falas na mesa']]){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=label;b.onclick=()=>{FX.set(k,!cfg[k]);play('toque')};box.appendChild(b)}
   for(const b of document.querySelectorAll('.mudo'))b.onclick=()=>{FX.set('som',!cfg.som);play('toque')};
+  // orientação da tela: só existe dentro do app Android
+  const app=window.BZApp;
+  if(app&&typeof app.orientacao==="function"&&box){
+    const h=document.createElement('h2');h.textContent='Tela';
+    const linha=document.createElement('div');linha.className='chips';linha.id='ajusteTela';
+    let atual='vertical';try{atual=app.orientacaoAtual()||'vertical'}catch(e){}
+    for(const [v,t] of [['auto','Automática'],['vertical','Vertical'],['horizontal','Horizontal']]){
+      const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',v===atual);
+      b.onclick=()=>{try{app.orientacao(v)}catch(e){}for(const x of linha.children)x.setAttribute('aria-pressed',x===b)};
+      linha.appendChild(b);
+    }
+    const dica=document.createElement('small');dica.className='dicaTela';dica.textContent='Na horizontal os jogos mostram o painel de um lado e o tabuleiro do outro.';
+    box.after(h,linha,dica);
+  }
   draw();hintState();
 }
 addEventListener('DOMContentLoaded',setup);
