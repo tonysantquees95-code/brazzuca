@@ -331,8 +331,8 @@ const jrecTxt=()=>duo()?'1x1':jrec()?jrec()+' pts':'—';
 const jrec=()=>{try{return+localStorage.getItem(jkey())||0}catch(e){return 0}};
 const jongHud=()=>statTiles($('jongStats'),[['Tempo',jw.text],['Jogadas',g?g.moves:0],['Recorde',jrecTxt(),1]]);
 /* opções da partida: um botão mostra o que está valendo e abre a folha de escolhas */
-const QUEM={solo:'Solo',ze:'Contra o computador','1x1':'1x1 no celular'};
-const CURTO={solo:'Solo',ze:'Computador','1x1':'1x1'};
+const QUEM={solo:'Solo',ze:'Contra o computador','1x1':'1x1 no celular',online:'Online, cada um no seu celular'};
+const CURTO={solo:'Solo',ze:'Computador','1x1':'1x1',online:'Online'};
 function optBar(parent){
   const wrap=document.createElement('div'),modos=document.createElement('div'),bar=document.createElement('button'),groups=[];
   wrap.className='optwrap';modos.className='modos';modos.setAttribute('role','group');modos.setAttribute('aria-label','Modo de jogo');bar.type='button';bar.className='optbar';
@@ -717,15 +717,15 @@ const hint=fn=>{if(cur)cur.hint=fn},setDica=hint;
 const done=(kind,title,text,record,delay=700)=>{sw.stop();hud();const stats=panel();
   window.BZP.registrar({id:cur.id,kind,modo:ctx.modo,nivel:ctx.nivel,ms:sw.ms,dica:FX.used});
   if(title==='Você venceu!'&&ctx.modo==='ze')text+=`<p>${pick(window.BZP.falas('win'))}</p>`;else if(title==='Seu Zé venceu')text+=`<p>${pick(window.BZP.falas('lose'))}</p>`;
-  later(()=>result({kind,title,text,record,stats,again:start,menu:()=>$('arcBack').click()}),delay)};
+  later(()=>result({kind,title,text,record,stats,again:ctx.modo==='online'&&window.BZOnline?()=>window.BZOnline.revanche():start,menu:()=>$('arcBack').click()}),delay)};
 const {optBar,QUEM,NOMES}=window.BZOPT;let opt=null;
 function chips(options,value,fn,o){if(!opt||!opt.bar.isConnected)opt=optBar(stage);opt.add({options,value,fn,...o})}
 const LV=[['facil','Fácil'],['medio','Médio'],['dificil','Difícil']];
 // nível: vale a pena esconder no 1x1 quando ele só muda a força do Seu Zé
 let ctx={modo:'solo',nivel:null};
-const levelChips=(id,value,vsOnly=true)=>(ctx.nivel=value,window.BZP.definir(value),chips(LV,value,v=>{put(id+'-nivel',v);start()},{key:'nivel',title:'Nível',show:vsOnly?d=>d.quem!=='1x1':null}));
+const levelChips=(id,value,vsOnly=true)=>(ctx.nivel=value,window.BZP.definir(value),chips(LV,value,v=>{put(id+'-nivel',v);start()},{key:'nivel',title:'Nível',show:vsOnly?d=>d.quem!=='1x1'&&d.quem!=='online':null}));
 function modeChips(id,list){const saved=get(id+'-quem',list[0]),v=list.includes(saved)?saved:list[0];ctx.modo=v;
-  chips(list.map(m=>[m,QUEM[m]]),v,x=>{put(id+'-quem',x);start()},{key:'quem',title:'Modo'});return v}
+  chips(list.map(m=>[m,QUEM[m]]),v,x=>{const O=window.BZOnline;if(O&&O.emPartida()&&x!=='online'){O.sair(()=>{put(id+'-quem',x);start()},start);return}put(id+'-quem',x);start()},{key:'quem',title:'Modo'});return v}
 const names=mode=>mode==='1x1'?NOMES.get():['Você','Seu Zé'];
 const modalOpen=()=>!$('modal').hidden||!!document.querySelector('.folha');
 // tela de "passe o celular": cobre a mesa até o outro jogador confirmar
@@ -762,21 +762,27 @@ function zeMove(b,level){
 }
 let youStart=false;
 function velha(){
-  const quem=modeChips('velha',['ze','1x1']),duo=quem==='1x1',who=names(quem);
-  const level=get('velha-nivel','medio'),pk='velha-placar'+(duo?'-1x1':''),sc=get(pk,{v:0,d:0,e:0});
+  const quem=modeChips('velha',['ze','1x1','online']),duo=quem==='1x1',on=quem==='online',O=window.BZOnline,ses=on?O.ativa('velha'):null;
+  if(on&&!ses){info('Entrando no modo online…');O.lobby('velha',()=>start(),()=>{put('velha-quem','ze');start()});return}
+  const who=on?ses.nomes:names(quem);
+  const level=get('velha-nivel','medio'),pk='velha-placar'+(duo?'-1x1':''),sc=on?{v:0,d:0,e:0}:get(pk,{v:0,d:0,e:0});
   levelChips('velha',level);
   const box=el('div','fit'),grid=el('div','grid',box),board=Array(9).fill('');let busy=false,over=false;
   youStart=!youStart;
   let moves=0;const rk='velha-tempo-'+level;let best=get(rk,0);
   setPanel(()=>[['Tempo',sw.text],['Jogadas',moves],['Recorde',duo?'1x1':best?clock(best):'—',1]]);
   let mark='X';
-  const cells=board.map((_,i)=>{const c=el('button','cell',grid);c.setAttribute('aria-label',`Casa ${i+1}, vazia`);c.onclick=()=>{if(busy||over||board[i])return;sw.start();moves++;hud();
+  const cells=board.map((_,i)=>{const c=el('button','cell',grid);c.setAttribute('aria-label',`Casa ${i+1}, vazia`);c.onclick=()=>{
+    if(on){if(busy||over||board[i]||!ses.minhaVez||ses.pendente)return;sw.start();moves++;hud();play(i,meuMark);ses.enviar(i);if(!over)vezOn(false);return}
+    if(busy||over||board[i])return;sw.start();moves++;hud();
     if(!duo){play(i,'X');if(!over)ze();return}
     play(i,mark);if(!over){mark=mark==='X'?'O':'X';turnInfo()}};return c});
   fit(box,(W,H)=>{const s=Math.floor(Math.min((W-16)/3,(H-20)/3,118));grid.style.gridTemplate=`repeat(3,${s}px)/repeat(3,${s}px)`});
-  const score=()=>`${who[0]} ${sc.v} · ${who[1]} ${sc.d} · Velhas ${sc.e}`;
+  const score=on?()=>`Rodada ${ses.rodada}`:()=>`${who[0]} ${sc.v} · ${who[1]} ${sc.d} · Velhas ${sc.e}`;
+  const meuMark=on?(ses.eu===ses.primeiro?'X':'O'):'X',marcaDe=s=>s===ses.primeiro?'X':'O';
+  const vezOn=mine=>info(mine?`Sua vez (${meuMark})`:`Vez de ${ses.adversario} (${meuMark==='X'?'O':'X'})`);
   const turnInfo=()=>info(`Vez do ${who[mark==='X'?0:1]} (${mark}) · ${score()}`);
-  hint(()=>{if(busy||over)return false;const m=duo?mark:'X',o=m==='X'?'O':'X';
+  if(!on)hint(()=>{if(busy||over)return false;const m=duo?mark:'X',o=m==='X'?'O':'X';
     let k=closes(board,m);const why=k>=0?'Dá para fechar a linha!':'';if(k<0)k=closes(board,o);
     const msg=why||(k>=0?'Bloqueie aqui!':'Boa casa para jogar');if(k<0)k=[4,0,2,6,8,1,3,5,7].find(i=>!board[i]);
     info(msg);return FX.mark(cells[k])});
@@ -784,13 +790,20 @@ function velha(){
     FX.play('peca');board[i]=m;cells[i].innerHTML=MARK[m];cells[i].setAttribute('aria-label',`Casa ${i+1}, ${m}`);
     const w=winner(board);
     if(w||board.every(Boolean)){over=true;if(w)w.forEach(k=>cells[k].classList.add('win'));
-      if(w)w.forEach(k=>FX.burst(cells[k]));window.BZP.grito(w?'TRINCA!':'DEU VELHA!',{tom:w?(m==='X'?'azul':'vermelho'):'ouro'});const r=!w?'e':m==='X'?'v':'d';sc[r]++;put(pk,sc);info(score());sw.stop();
+      if(w)w.forEach(k=>FX.burst(cells[k]));window.BZP.grito(w?'TRINCA!':'DEU VELHA!',{tom:w?(m==='X'?'azul':'vermelho'):'ouro'});const r=!w?'e':m==='X'?'v':'d';sc[r]++;if(!on)put(pk,sc);info(score());sw.stop();
+      if(on){const ganhou=m===meuMark;done(r==='e'?'draw':ganhou?'win':'lose',r==='e'?'Deu velha!':ganhou?'Você venceu!':`${ses.adversario} venceu`,`<p>${score()}</p>`,false,900);return}
       if(duo){done(r==='e'?'draw':'win',r==='e'?'Deu velha!':`${who[r==='v'?0:1]} venceu!`,`<p>${score()}</p>`,false,900);return}
       const record=r==='v'&&!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
       done({v:'win',d:'lose',e:'draw'}[r],{v:'Você venceu!',d:'Seu Zé venceu',e:'Deu velha!'}[r],`<p>${score()}</p><p>Recorde: vitória mais rápida neste nível.</p>`,record,900)}
   }
   function ze(){busy=true;info('Seu Zé está pensando...');later(()=>{play(zeMove(board,level),'O');busy=false;if(!over)info(`Sua vez (X) · ${score()}`)},550)}
-  if(duo){mark=youStart?'X':'O';turnInfo()}else if(youStart)info(`Sua vez (X) · ${score()}`);else ze();
+  if(on){
+    ses.lances.forEach(l=>play(l.m,marcaDe(l.s)));
+    ses.ouvir(l=>{if(over||board[l.m])return;sw.start();play(l.m,marcaDe(l.s));if(!over)vezOn(true)});
+    ses.aoFim=f=>{if(over)return;over=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p>${r.text}</p>`,false,500)};
+    ses.aoNovaRodada=()=>start();
+    if(!over)vezOn(ses.minhaVez);
+  }else if(duo){mark=youStart?'X':'O';turnInfo()}else if(youStart)info(`Sua vez (X) · ${score()}`);else ze();
 }
 
 /* ---------- forca ---------- */
@@ -1187,14 +1200,15 @@ const DAMAS={
 };
 window.__bzRegras={DAMAS,DOM};
 function damas(){
-  const quem=modeChips('damas',['ze','1x1']),duo=quem==='1x1';
+  const quem=modeChips('damas',['ze','1x1','online']),duo=quem==='1x1',on=quem==='online',O=window.BZOnline,ses=on?O.ativa('damas'):null;
+  if(on&&!ses){info('Entrando no modo online…');O.lobby('damas',()=>start(),()=>{put('damas-quem','ze');start()});return}
   const level=get('damas-nivel','medio'),rk='damas-tempo-'+level;let best=get(rk,0);
   levelChips('damas',level);
-  const color=get('damas-cor','w'),me=duo?'w':color,zeSide=me==='w'?'b':'w';
-  chips([['w','Claras'],['b','Vermelhas']],color,v=>{put('damas-cor',v);start()},{key:'cor',title:'Suas peças',show:d=>d.quem!=='1x1'});
+  const color=get('damas-cor','w'),me=on?(ses.eu===ses.primeiro?'w':'b'):duo?'w':color,zeSide=me==='w'?'b':'w';
+  chips([['w','Claras'],['b','Vermelhas']],color,v=>{put('damas-cor',v);start()},{key:'cor',title:'Suas peças',show:d=>d.quem!=='1x1'&&d.quem!=='online'});
   const human=side=>duo||side===me,player=side=>side==='w'?NOMES.get()[0]+' (claras)':NOMES.get()[1]+' (vermelhas)';
   const box=el('div','fit'),grid=el('div','board8',box),act=el('div','chips');
-  const undoBtn=el('button','',act);undoBtn.textContent='↶ Desfazer jogada';
+  const undoBtn=el('button','',act);undoBtn.textContent='↶ Desfazer jogada';undoBtn.hidden=on;
   // as brancas sempre começam; o jogador vê as suas peças embaixo
   let board=DAMAS.initial(),legal=[],from=null,steps=[],turn='w',over=false,moves=0,idle=0,lastMove=[],history=[],undone=false;
   const left=s=>board.filter(p=>p&&sideOf(p)===s).length;
@@ -1209,7 +1223,7 @@ function damas(){
     if(from!==null&&steps.length){view[steps[steps.length-1]]=view[from];view[from]='';hidden=open()[0].taken.slice(0,steps.length)}
     const here=from===null?null:steps.length?steps[steps.length-1]:from,targets=from===null?[]:open().map(m=>m.path[steps.length]),
       can=human(turn)&&!over&&!steps.length?legal.map(m=>m.from):[];
-    undoBtn.disabled=!human(turn)||over||!history.length;
+    undoBtn.disabled=on||!human(turn)||over||!history.length;
     cells.forEach((c,i)=>{const p=view[i];
       c.innerHTML=p?`<span class="pc ${sideOf(p)}${p!==sideOf(p)?' king':''}${hidden.includes(i)?' eaten':''}${i===lastMove[1]&&!c.classList.contains('last')?' drop':''}"></span>`:'';
       c.classList.toggle('can',can.includes(i));c.classList.toggle('sel',i===here);c.classList.toggle('to',targets.includes(i));c.classList.toggle('last',lastMove.includes(i))});
@@ -1219,7 +1233,7 @@ function damas(){
     if(over||!human(turn))return;
     if(from!==null&&open().some(m=>m.path[steps.length]===i)){
       steps.push(i);const full=open().find(m=>m.path.length===steps.length);
-      if(full){from=null;steps=[];move(full)}else{render();info('Continue a captura!')}
+      if(full){from=null;steps=[];if(on)ses.enviar({f:full.from,p:full.path});move(full)}else{render();info('Continue a captura!')}
       return;
     }
     if(steps.length)return;
@@ -1230,34 +1244,46 @@ function damas(){
     const man=board[m.from]===turn;
     if(human(turn)){sw.start();moves++;history.push({board,idle,lastMove,turn})}
     const taken=m.taken.slice();FX.play(taken.length?'captura':'peca');taken.forEach(i=>FX.burst(cells[i]));
-    if(!duo&&taken.length)FX.ze(turn===me?'voce':'zebom',.7);
+    if(!duo&&!on&&taken.length)FX.ze(turn===me?'voce':'zebom',.7);
     board=DAMAS.apply(board,m);lastMove=[m.from,m.path[m.path.length-1]];
     if(taken.length>1)window.BZP.grito(({2:'COMEU DUAS!',3:'COMEU TRÊS!'})[taken.length]||`COMEU ${taken.length}!`,{tom:'vermelho'});
     else if(man&&board[lastMove[1]]!==turn)window.BZP.grito('DAMA!',{sub:'Peça coroada'});
     idle=m.taken.length||man?0:idle+1;turn=turn==='w'?'b':'w';next();
   }
   function end(kind,title,text){
-    over=true;sw.stop();render();info(title);const record=!duo&&kind==='win'&&!undone&&!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
-    done(kind,title,`<p>${text}</p>${duo?'':`<p>${undone?'Partida com desfazer não conta para o recorde.':'Recorde: vitória mais rápida neste nível.'}</p>`}`,record,900);
+    over=true;sw.stop();render();info(title);if(on)ses.relatar(kind==='win'?ses.eu:kind==='lose'?1-ses.eu:-1);const record=!duo&&!on&&kind==='win'&&!undone&&!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
+    done(kind,title,`<p>${text}</p>${duo||on?'':`<p>${undone?'Partida com desfazer não conta para o recorde.':'Recorde: vitória mais rápida neste nível.'}</p>`}`,record,900);
   }
   function next(){
     legal=DAMAS.moves(board,turn);
+    if(!legal.length&&on)return turn===me?end('lose',`${ses.adversario} venceu`,'Você ficou sem jogadas.'):end('win','Você venceu!',`${ses.adversario} ficou sem jogadas.`);
     if(!legal.length)return duo?end('win',`${NOMES.get()[turn==='w'?1:0]} venceu!`,`${player(turn)} ficou sem jogadas.`):turn===me?end('lose','Seu Zé venceu','Você ficou sem jogadas.'):end('win','Você venceu!','O Seu Zé ficou sem jogadas.');
     // 20 lances de dama de cada lado, sem captura nem avanço de pedra
     if(idle>=40)return end('draw','Empate!','Vinte lances de dama de cada lado sem capturar.');
     render();
-    if(!duo&&turn===zeSide){info('Seu Zé está pensando...');later(()=>move(DAMAS.zeChoice(board,level,zeSide)),500)}
+    if(on)info(turn===me?(legal[0].taken.length?'Sua vez: captura obrigatória!':`Sua vez (peças ${me==='w'?'claras':'vermelhas'})`):`Vez de ${ses.adversario}`);
+    else if(!duo&&turn===zeSide){info('Seu Zé está pensando...');later(()=>move(DAMAS.zeChoice(board,level,zeSide)),500)}
     else if(duo)info(`Vez do ${player(turn)}${legal[0].taken.length?': captura obrigatória!':''}`);
     else info(legal[0].taken.length?'Sua vez: captura obrigatória!':`Sua vez (peças ${me==='w'?'claras':'vermelhas'})`);
   }
-  hint(()=>{if(over||!human(turn)||steps.length)return false;const m=DAMAS.zeChoice(board,'medio',turn);
+  if(!on)hint(()=>{if(over||!human(turn)||steps.length)return false;const m=DAMAS.zeChoice(board,'medio',turn);
     from=m.from;render();info('Mova a peça para a casa piscando');return FX.mark(cells[m.from],cells[m.path[0]])});
   undoBtn.onclick=()=>{
     if(!human(turn)||over||!history.length)return;
     ({board,idle,lastMove,turn}=history.pop());from=null;steps=[];moves--;undone=true;next();
   };
   fit(box,(W,H)=>{const s=Math.floor(Math.min((W-36)/8.3,(H-16)/8,64));grid.style.gridTemplate=`repeat(8,${s}px)/repeat(8,${s}px)`});
-  next();
+  if(on){
+    // o lance do adversário chega como {f: casa de origem, p: casas do caminho}; só vale se for uma jogada legal aqui
+    const aplicar=l=>{if(over)return;legal=DAMAS.moves(board,turn);
+      const m=legal.find(x=>x.from===l.m.f&&x.path.length===l.m.p.length&&x.path.every((v,k)=>v===l.m.p[k]));
+      if(!m){over=true;sw.stop();info('Jogada inválida do adversário. Partida encerrada.');ses.relatar(-1);return}
+      move(m)};
+    ses.lances.forEach(aplicar);ses.ouvir(aplicar);
+    ses.aoFim=f=>{if(over)return;over=true;sw.stop();render();const r=O.descreverFim(f);info(r.title);done(r.kind,r.title,`<p>${r.text}</p>`,false,500)};
+    ses.aoNovaRodada=()=>start();
+  }
+  if(!over)next();
 }
 
 /* ---------- casca comum ---------- */
@@ -1269,6 +1295,7 @@ const GAMES={
  memoria:{name:'MEMÓRIA',run:memoria,help:'<h2>Memória</h2><h3>Como jogar</h3><ol><li>Toque em duas cartas para virá-las.</li><li>Se forem iguais, ficam abertas. Se não, viram de volta.</li></ol><h3>Regras</h3><ul><li>Cada duas cartas viradas contam uma jogada.</li><li>Complete a mesa com o menor número de jogadas.</li><li><b>Fácil:</b> 6 pares. <b>Médio:</b> 8 pares. <b>Difícil:</b> 12 pares.</li><li>Cada nível tem o seu recorde.</li></ul>'},
  caca:{name:'CAÇA-PALAVRAS',run:caca,help:'<h2>Caça-palavras</h2><h3>Como jogar</h3><ol><li>Arraste o dedo da primeira à última letra da palavra.</li><li>Ou toque na primeira letra e depois na última.</li></ol><h3>Regras</h3><ul><li>As palavras de um tema ficam listadas embaixo.</li><li><b>Fácil:</b> 5 palavras, deitadas ou em pé. <b>Médio:</b> 7, também na diagonal. <b>Difícil:</b> 9, em qualquer direção, inclusive de trás para frente.</li><li>Na grade as palavras vêm sem acento e sem cedilha especial.</li></ul>'}};
 function start(){clear();cur.key=null;cur.hint=null;ctx={modo:'solo',nivel:null};window.BZP.definir('facil');GAMES[cur.id].run();
+  if(ctx.modo!=='online'&&window.BZOnline&&window.BZOnline.ativaAgora)window.BZOnline.largar();
   $('arcHint').hidden=!cur.hint;
   if(ctx.modo==='ze')FX.ze('inicio')}
 $('arcHint').onclick=()=>{if(!modalOpen()&&!stage.querySelector('.passa')&&$('end').hidden)FX.useHint(cur&&cur.hint)};
@@ -1283,17 +1310,19 @@ const MODES={domino:HIDE,truco:HIDE,viracor:HIDE,velha:VS,damas:VS,xadrez:VS,
  paciencia:'<b>Solo</b>.'};
 const helpOf=id=>GAMES[id].help+`<h3>Modos</h3><p>${MODES[id]}</p><p>Toque em <b>Mudar</b>, no alto da mesa, para escolher o modo e o nível.</p><h3>Dica e som</h3><p>São 3 dicas por partida. Partida com dica não conta para o recorde. O alto-falante liga e desliga o som.</p>`;
 function open(id){
+  if(window.BZOnline&&window.BZOnline.ativaAgora)window.BZOnline.largar();
   cur={id};$('menu').hidden=true;document.body.classList.remove('inmenu');document.body.classList.add('inarc');$('arc').hidden=false;
   $('arcTitle').textContent=GAMES[id].name;start();
   guide(id,helpOf(id),'Jogar',false);
 }
-$('arcBack').onclick=()=>{document.querySelector('.folha')?.remove();clear();cur=null;$('arc').hidden=true;document.body.classList.remove('inarc');openMenu()};
-$('arcNew').onclick=start;
+const sairDoJogo=()=>{document.querySelector('.folha')?.remove();clear();cur=null;$('arc').hidden=true;document.body.classList.remove('inarc');openMenu()};
+$('arcBack').onclick=()=>{const O=window.BZOnline;if(O&&O.ativaAgora){O.sair(sairDoJogo);return}sairDoJogo()};
+$('arcNew').onclick=()=>{const O=window.BZOnline;if(O&&O.ativaAgora){if(O.emPartida())O.avisar('Na partida online só recomeça com a revanche.');else O.revanche();return}start()};
 $('arcHelp').onclick=()=>guide(cur.id,helpOf(cur.id),'Voltar ao jogo',true);
 addEventListener('keydown',e=>{if(cur&&cur.key&&$('modal').hidden&&!e.ctrlKey&&!e.metaKey&&e.key.length===1)cur.key(e)});
 for(const b of document.querySelectorAll('[data-game]'))b.onclick=()=>open(b.dataset.game);
 // porta de entrada para os jogos dos outros arquivos
-window.BZG={hint,levelChips,modeChips,names,passPhone,tick,modalOpen,el,chips,info,setPanel,done,later,fit,get,put,sw,stage,hud,clock,pick,shuffle,rnd,
+window.BZG={start,hint,levelChips,modeChips,names,passPhone,tick,modalOpen,el,chips,info,setPanel,done,later,fit,get,put,sw,stage,hud,clock,pick,shuffle,rnd,
   register(id,def){GAMES[id]=def;const b=document.createElement('button');b.className='game glass';b.dataset.game=id;
     b.innerHTML=`${def.icon}<span><b>${def.title}</b><small>${def.sub}</small></span><em>Jogar</em>`;b.onclick=()=>open(id);
     document.getElementById('more').appendChild(b)}};
@@ -1324,6 +1353,7 @@ body .game em{transition:scale .12s}
 @media (max-height:700px){body .round{width:34px;height:34px}body #arcStage .chips button{min-height:32px}body #arcInfo:not(:empty){padding:2px 10px}body #arcStage{border-width:3px;gap:5px}body .stat{padding:3px 4px 4px}body .stat b{font-size:19px}body #arc{gap:6px}}
 @media (min-width:900px) and (min-height:620px){body #arc{max-width:900px}body #arcStage .domHand{max-width:760px}}
 </style>
+<script src="online.js"></script>
 <script src="conta.js"></script>
 <script src="misterio.js"></script>
 <style>#jongLevel{gap:10px}#jongLevel button{min-height:30px;padding:2px 14px;font-size:12px}</style>

@@ -97,7 +97,7 @@ function registrar({id,kind,modo='solo',nivel:n,ms=0,dica=false}){
   j.n++;
   if(modo!=='1x1'){
     j[k]++;
-    if(kind==='win'&&!dica&&ms>0){const c=PERS[n]?n:'unico';if(!j.melhor[c]||ms<j.melhor[c])j.melhor[c]=Math.round(ms)}
+    if(modo!=='online'&&kind==='win'&&!dica&&ms>0){const c=PERS[n]?n:'unico';if(!j.melhor[c]||ms<j.melhor[c])j.melhor[c]=Math.round(ms)}
     if(modo==='ze'&&PERS[n]){const a=p.adv[n]||(p.adv[n]={v:0,d:0,e:0});a[k]++}
   }
   put('perfil',p);pintar();

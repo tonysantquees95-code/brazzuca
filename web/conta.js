@@ -143,6 +143,7 @@ if(!nativo&&!emTelaCheia){
 // ---------------------------------------------------------------- voltar do aparelho: anda uma tela; no menu, deixa o Android fechar
 window.BZVoltar=()=>{
   if(window.BZMisterio&&window.BZMisterio.aberto)return window.BZMisterio.voltar();
+  if(window.BZOnline&&window.BZOnline.lobbyAberto)return window.BZOnline.voltarLobby();
   if(!portao.hidden){if(criando){modo(false);return true}return false}
   if(!$('menu').hidden&&window.BZP.aba!=='jogos'){window.BZP.irPara('jogos');return true}
   if(!$('end').hidden){$('endMenu').click();return true}

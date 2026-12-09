@@ -1,6 +1,6 @@
 // Xadrez com as regras completas
 (()=>{
-const {names,el,chips,info,setPanel,done,later,fit,get,put,sw,hud,clock,pick,shuffle,register,levelChips,modeChips,hint}=window.BZG;
+const {names,el,chips,info,setPanel,done,later,fit,get,put,sw,hud,clock,pick,shuffle,register,levelChips,modeChips,hint,start}=window.BZG;
 const FX=window.BZFX;
 const R=window.__bzR=window.__bzR||{};
 const restart=()=>document.getElementById('arcNew').click();
@@ -114,10 +114,11 @@ const piece=(p,cls='')=>`<svg class="ch t-${p.toLowerCase()} ${cls}" viewBox="0 
 document.body.insertAdjacentHTML('beforeend','<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="chW" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#c9ad76"/><stop offset=".3" stop-color="#fffef6"/><stop offset=".65" stop-color="#f1deb4"/><stop offset="1" stop-color="#a5854c"/></linearGradient><linearGradient id="chB" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#160c07"/><stop offset=".3" stop-color="#8a5a40"/><stop offset=".65" stop-color="#4a2c1d"/><stop offset="1" stop-color="#0d0604"/></linearGradient></defs></svg>');
 
 function xadrez(){
-  const quem=modeChips('xadrez',['ze','1x1']),duo=quem==='1x1';
-  const level=get('xadrez-nivel','medio'),color=get('xadrez-cor','w'),me=duo?'w':color,rk='xadrez-tempo-'+level;let best=get(rk,0);
+  const quem=modeChips('xadrez',['ze','1x1','online']),duo=quem==='1x1',on=quem==='online',O=window.BZOnline,ses=on?O.ativa('xadrez'):null;
+  if(on&&!ses){info('Entrando no modo online…');O.lobby('xadrez',start,()=>{put('xadrez-quem','ze');start()});return}
+  const level=get('xadrez-nivel','medio'),color=get('xadrez-cor','w'),me=on?(ses.eu===ses.primeiro?'w':'b'):duo?'w':color,rk='xadrez-tempo-'+level;let best=get(rk,0);
   levelChips('xadrez',level);
-  chips([['w','Brancas'],['b','Pretas']],color,v=>{put('xadrez-cor',v);restart()},{key:'cor',title:'Suas peças',show:d=>d.quem!=='1x1'});
+  chips([['w','Brancas'],['b','Pretas']],color,v=>{put('xadrez-cor',v);restart()},{key:'cor',title:'Suas peças',show:d=>d.quem!=='1x1'&&d.quem!=='online'});
   const human=side=>duo||side===me,player=side=>side==='w'?names('1x1')[0]+' (brancas)':names('1x1')[1]+' (pretas)';
   const box=el('div','fit'),grid=el('div','board8',box),act=el('div','chips');
   let s=START(),moves=[],sel=null,over=false,count=0,history=[],undone=false,last=null,fresh=false,promo=null;
@@ -133,41 +134,44 @@ function xadrez(){
       c.classList.toggle('last',!!last&&(last.from===i||last.to===i));c.classList.toggle('check',king===i);
       c.setAttribute('aria-label',`${'abcdefgh'[i&7]}${8-(i>>3)} ${p?PN[p.toLowerCase()]+(white(p)?' branco':' preto'):'vazia'}`)});
     fresh=false;act.innerHTML='';
-    if(promo){for(const q of ['q','r','b','n']){const b=el('button','',act);b.textContent={q:'Dama',r:'Torre',b:'Bispo',n:'Cavalo'}[q];b.onclick=()=>{const m=promo.find(x=>x.promo===q);promo=null;move(m)}}}
-    else{const b=el('button','',act);b.textContent='↶ Desfazer jogada';b.disabled=!human(s.turn)||over||!history.length;b.onclick=undo}
+    if(promo){for(const q of ['q','r','b','n']){const b=el('button','',act);b.textContent={q:'Dama',r:'Torre',b:'Bispo',n:'Cavalo'}[q];b.onclick=()=>{const m=promo.find(x=>x.promo===q);promo=null;jogar(m)}}}
+    else if(!on){const b=el('button','',act);b.textContent='↶ Desfazer jogada';b.disabled=!human(s.turn)||over||!history.length;b.onclick=undo}
     hud();
   }
   function tap(i){
     if(over||!human(s.turn)||promo)return;
     const m=sel===null?[]:moves.filter(x=>x.from===sel&&x.to===i);
-    if(m.length){if(m.length>1){promo=m;render();return info('Escolha a peça da promoção')}return move(m[0])}
+    if(m.length){if(m.length>1){promo=m;render();return info('Escolha a peça da promoção')}return jogar(m[0])}
     sel=sideOf(s.b[i])===s.turn&&sel!==i?i:null;
     if(sel!==null&&!moves.some(x=>x.from===i))info(inCheck(s,s.turn)?'Você está em xeque: proteja o rei':'Essa peça não tem jogada');
     render();
   }
+  function jogar(m){if(on)ses.enviar(m.promo?{f:m.from,t:m.to,p:m.promo}:{f:m.from,t:m.to});move(m)}
   function move(m){
     if(human(s.turn)){sw.start();count++;history.push({s,last,seen:{...seen}})}
-    const cap=!!s.b[m.to]||!!m.passant;FX.play(cap?'captura':'peca');if(cap){FX.burst(cells[m.to]);if(!duo)FX.ze(s.turn===me?'voce':'zebom',.6)}
+    const cap=!!s.b[m.to]||!!m.passant;FX.play(cap?'captura':'peca');if(cap){FX.burst(cells[m.to]);if(!duo&&!on)FX.ze(s.turn===me?'voce':'zebom',.6)}
     s=apply(s,m);last=m;sel=null;fresh=true;next();
     if(over){if(inCheck(s,s.turn)&&!moves.length)window.BZP.grito('XEQUE-MATE!',{tom:'vermelho'})}
     else if(inCheck(s,s.turn))window.BZP.grito('XEQUE!',{tom:'vermelho'});
     else if(m.promo)window.BZP.grito('PROMOVEU!',{tom:'azul'});
   }
   function end(kind,title,text){
-    over=true;sw.stop();render();info(title);const record=!duo&&kind==='win'&&!undone&&!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
-    done(kind,title,`<p>${text}</p>${duo?'':`<p>${undone?'Partida com desfazer não conta para o recorde.':'Recorde: vitória mais rápida neste nível.'}</p>`}`,record,1100);
+    over=true;sw.stop();render();info(title);if(on)ses.relatar(kind==='win'?ses.eu:kind==='lose'?1-ses.eu:-1);const record=!duo&&!on&&kind==='win'&&!undone&&!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
+    done(kind,title,`<p>${text}</p>${duo||on?'':`<p>${undone?'Partida com desfazer não conta para o recorde.':'Recorde: vitória mais rápida neste nível.'}</p>`}`,record,1100);
   }
   function next(){
     moves=legal(s);const k=key(s);seen[k]=(seen[k]||0)+1;const check=inCheck(s,s.turn);
+    if(!moves.length&&on)return check?end(s.turn===me?'lose':'win',s.turn===me?`${ses.adversario} deu mate`:'Xeque-mate!',s.turn===me?'Você levou mate.':`Você deu mate em ${ses.adversario}.`):end('draw','Empate!','Afogamento: sem jogada e sem xeque.');
     if(!moves.length)return check&&duo?end('win',`Xeque-mate! ${names('1x1')[s.turn==='w'?1:0]} venceu`,`${player(s.turn)} levou mate.`):check?end(s.turn===me?'lose':'win','Xeque-mate!',s.turn===me?'O Seu Zé deu mate.':'Você deu mate no Seu Zé.'):end('draw','Empate!','Afogamento: sem jogada e sem xeque.');
     if(dead(s.b))return end('draw','Empate!','Não há material para dar mate.');
     if(s.half>=100)return end('draw','Empate!','Cinquenta lances sem captura nem peão.');
     if(seen[k]>=3)return end('draw','Empate!','A mesma posição se repetiu três vezes.');
     render();
-    if(!human(s.turn)){info(check?'Xeque! Seu Zé está pensando...':'Seu Zé está pensando...');later(()=>move(choose(s,level)),450)}
+    if(on)info(human(s.turn)?(check?'Xeque! Proteja o seu rei':'Sua vez'):`Vez de ${ses.adversario}`);
+    else if(!human(s.turn)){info(check?'Xeque! Seu Zé está pensando...':'Seu Zé está pensando...');later(()=>move(choose(s,level)),450)}
     else info(duo?`${check?'Xeque! ':''}Vez do ${player(s.turn)}`:check?'Xeque! Proteja o seu rei':'Sua vez');
   }
-  hint(()=>{if(over||!human(s.turn)||promo)return false;const m=choose(s,'medio');sel=m.from;render();
+  if(!on)hint(()=>{if(over||!human(s.turn)||promo)return false;const m=choose(s,'medio');sel=m.from;render();
     info(`Mova a peça marcada para a casa piscando${m.promo?' e escolha '+({q:'Dama',r:'Torre',b:'Bispo',n:'Cavalo'})[m.promo]:''}`);return FX.mark(cells[m.from],cells[m.to])});
   function undo(){
     if(!human(s.turn)||over||!history.length)return;const h=history.pop();s=h.s;last=h.last;
@@ -175,7 +179,17 @@ function xadrez(){
     sel=null;count--;undone=true;moves=legal(s);render();info(duo?`Vez do ${player(s.turn)}`:'Sua vez');
   }
   fit(box,(W,H)=>{const z=Math.floor(Math.min((W-36)/8.3,(H-16)/8,64));grid.style.gridTemplate=`repeat(8,${z}px)/repeat(8,${z}px)`});
-  next();
+  if(on){
+    // o lance do adversário chega como {f, t, p}; só vale se for uma jogada legal nesta posição
+    const aplicar=l=>{if(over)return;moves=legal(s);
+      const m=moves.find(x=>x.from===l.m.f&&x.to===l.m.t&&(x.promo||undefined)===(l.m.p||undefined));
+      if(!m){over=true;sw.stop();info('Jogada inválida do adversário. Partida encerrada.');ses.relatar(-1);return}
+      move(m)};
+    ses.lances.forEach(aplicar);ses.ouvir(aplicar);
+    ses.aoFim=f=>{if(over)return;over=true;sw.stop();render();const r=O.descreverFim(f);info(r.title);done(r.kind,r.title,`<p>${r.text}</p>`,false,500)};
+    ses.aoNovaRodada=start;
+  }
+  if(!over)next();
 }
 register('xadrez',{name:'XADREZ',title:'Xadrez',sub:'Regras completas',run:xadrez,
   icon:'<svg viewBox="0 0 56 56" aria-hidden="true"><rect x="3" y="3" width="50" height="50" rx="9" fill="#fffaf0" stroke="#3a2413" stroke-width="2"/><g transform="translate(10 4) scale(.7)">'+draw('n',false)+'</g></svg>',
