@@ -10,6 +10,12 @@ function versus(score,who,duo){
 }
 const scorePanel=(score,duo,left)=>[['Tempo',sw.text],[duo?window.BZG.names('1x1')[0]:'Você',score[0]],[duo?window.BZG.names('1x1')[1]:'Seu Zé',score[1]],['Faltam',left,1]];
 const R=window.__bzR=window.__bzR||{};
+// online (2 a 4 pessoas na mesma grade): mesa ou sala de espera
+function entrarOnline(id,volta,chave=id){const O=window.BZOnline,ses=O&&O.ativa(id);if(ses)return ses;info('Entrando no modo online…');O.lobby(id,()=>window.BZG.start(),()=>{put(chave+'-quem',volta);window.BZG.start()});return null}
+function fimOnline(ses,score){const O=window.BZOnline;
+  ses.aoFim=f=>{sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p>${ses.nomes.map((nm,i)=>nm+' '+score[i]).join(' · ')}</p>${r.text?`<p>${r.text}</p>`:''}`,false,700)};
+  ses.aoNovaRodada=()=>window.BZG.start()}
+const lider=score=>{const top=Math.max(...score),l=score.map((p,i)=>p===top?i:-1).filter(i=>i>=0);return l.length===1?l[0]:-1};
 document.body.insertAdjacentHTML('beforeend',`<style>
 .sdk,.enc{display:grid;background:var(--w2);padding:4px;border-radius:12px;box-shadow:0 5px 0 var(--w1),0 10px 0 var(--w2),0 20px 22px #000b;transform:rotateX(calc(10deg*var(--tk)))}
 .sdk button,.enc button{background:#fffaf0;color:var(--ink);font-weight:800;border-radius:4px;box-shadow:inset 0 -2px 0 #d9c08c;padding:0;min-width:0;min-height:0;line-height:1;overflow:hidden}
@@ -29,6 +35,8 @@ document.body.insertAdjacentHTML('beforeend',`<style>
 .enc span{display:block}
 .enc button.fix{background:#e9d6a8}
 .enc button.sel{background:var(--gold)}
+.enc button.p1{box-shadow:inset 0 -3px 0 #3aa0ff}.enc button.p2{box-shadow:inset 0 -3px 0 #ff7a45}.enc button.p3{box-shadow:inset 0 -3px 0 #3fbf78}.enc button.p4{box-shadow:inset 0 -3px 0 #a56cf0}
+.sdk button.p2{color:#c25a10}
 .nums{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%;padding-bottom:4px;max-height:30%;overflow:auto;flex:0 1 auto!important;min-height:92px}
 .nums button{padding:5px 10px;border-radius:9px;background:#fbf1da;color:var(--ink);font-weight:900;font-size:15px;letter-spacing:2px;box-shadow:0 3px 0 #8a6c3c}
 .nums button.used{background:#0007;color:#ffffff70;text-decoration:line-through;box-shadow:none}
@@ -62,13 +70,16 @@ function makeSudoku(givens){
 }
 R.sudoku={make:makeSudoku,count:g=>solve(g.slice(),2)};
 function sudoku(){
-  const quem=modeChips('sudoku',['solo','ze','1x1']),solo=quem==='solo',duo=quem==='1x1',who=names(quem);
-  const level=get('sudoku-nivel','facil'),rk='sudoku-tempo-'+level;let best=get(rk,0);
-  levelChips('sudoku',level,false);
-  const score=[0,0],pace={facil:16,medio:14,dificil:12}[level];let turn=0,wait=pace,racing=false;const own={};
-  const {puz,full}=makeSudoku({facil:42,medio:33,dificil:27}[level]);R.sudoku.last={puz,full};
+  const quem=modeChips('sudoku',['solo','ze','1x1','online']),solo=quem==='solo',duo=quem==='1x1',on=quem==='online';
+  let ses=null;if(on){ses=entrarOnline('sudoku','ze');if(!ses)return}
+  const who=on?ses.nomes:names(quem);
+  const level=on?'medio':get('sudoku-nivel','facil'),rk='sudoku-tempo-'+level;let best=get(rk,0);
+  if(!on)levelChips('sudoku',level,false);
+  const score=on?Array(ses.max).fill(0):[0,0],pace={facil:16,medio:14,dificil:12}[level];let turn=0,wait=pace,racing=false;const own={};
+  const mkS=()=>makeSudoku({facil:42,medio:33,dificil:27}[level]);
+  const {puz,full}=on?window.BZOnline.semeado(ses.semente,mkS):mkS();R.sudoku.last={puz,full};
   const g=puz.slice(),notes=g.map(()=>new Set());let sel=g.indexOf(0),noteMode=false,errors=0,moves=0,over=false;
-  setPanel(()=>solo?[['Tempo',sw.text],['Jogadas',moves],['Erros',errors],['Recorde',best?clock(best):'—',1]]:scorePanel(score,duo,g.filter((v,i)=>v!==full[i]).length));
+  setPanel(()=>on?[['Tempo',sw.text],...who.map((nm,i)=>[i===ses.eu?'Você':nm.slice(0,7),score[i]]),['Faltam',g.filter((v,i)=>v!==full[i]).length,1]]:solo?[['Tempo',sw.text],['Jogadas',moves],['Erros',errors],['Recorde',best?clock(best):'—',1]]:scorePanel(score,duo,g.filter((v,i)=>v!==full[i]).length));
   const box=el('div','fit'),grid=el('div','sdk',box),pad=el('div','pad');
   const cells=g.map((_,i)=>{const b=el('button','',grid);b.onclick=()=>{sel=i;render()};return b});
   const nums=[1,2,3,4,5,6,7,8,9].map(n=>{const b=el('button','',pad);b.textContent=n;b.onclick=()=>write(n);return b});
@@ -81,11 +92,12 @@ function sudoku(){
       b.setAttribute('aria-label',`Linha ${r+1}, coluna ${c+1}, ${g[i]||'vazia'}`)});
     nums.forEach((b,k)=>b.disabled=g.filter((v,i)=>v===k+1&&v===full[i]).length===9);
     noteBtn.textContent=noteMode?'✎ ✓':'✎';noteBtn.classList.toggle('on',noteMode);noteBtn.setAttribute('aria-label','Anotações');
-    info(noteMode?'Anotação ligada':duo?`Vez do ${who[turn]}: um número por vez`:solo?'Toque na casa e depois no número':'Acerto vale 1, erro tira 1');hud();
+    info(noteMode?'Anotação ligada':on?'Mesma grade para todos: acerto vale 1, erro tira 1':duo?`Vez do ${who[turn]}: um número por vez`:solo?'Toque na casa e depois no número':'Acerto vale 1, erro tira 1');hud();
   }
   function write(n){
     if(over||sel<0||puz[sel]||g[sel]===full[sel])return;sw.start();racing=true;
     if(noteMode){FX.play('toque');if(g[sel])g[sel]=0;notes[sel].has(n)?notes[sel].delete(n):notes[sel].add(n);return render()}
+    if(on){sw.start();return ses.enviar({c:sel,v:n})}
     moves++;const right=n===full[sel],player=duo?turn:0;
     FX.play(right?'certo':'erro');if(!right)FX.shake(grid.parentNode);else FX.burst(cells[sel]);
     // na disputa o número errado não fica na mesa: custa um ponto
@@ -99,11 +111,12 @@ function sudoku(){
   }
   function check(){
     if(over||!g.every((v,i)=>v===full[i]))return;over=true;sw.stop();
+    if(on){hud();return ses.relatar(lider(score))}
     if(!solo){hud();return versus(score,who,duo)}
     const record=!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
     done('win','Sudoku resolvido!',`<p>Erros: ${errors}. O recorde é o menor tempo neste nível.</p>`,record);
   }
-  hint(()=>{if(over)return false;
+  if(!on)hint(()=>{if(over)return false;
     const open=g.map((v,i)=>v===full[i]?-1:i).filter(i=>i>=0);if(!open.length)return false;
     // a casa escolhida, ou a que tem menos opções
     if(!open.includes(sel))sel=open.sort((a,b)=>cands(g,a).length-cands(g,b).length)[0];
@@ -111,6 +124,14 @@ function sudoku(){
   if(quem==='ze')tick(()=>{if(over||!racing||--wait>0)return;wait=pace+rnd(5)-2;
     const free=g.map((v,i)=>v===full[i]?-1:i).filter(i=>i>=0);if(!free.length)return;
     const i=pick(free);FX.play('peca');FX.ze('zebom',.2);g[i]=full[i];own[i]=1;score[1]++;notes[i].clear();PEERS[i].forEach(j=>notes[j].delete(full[i]));render();info(`Seu Zé pôs um ${full[i]}`);check()});
+  if(on){
+    fimOnline(ses,score);
+    ses.ouvirTodos(l=>{const {c,v}=l.m;if(over||!(c>=0&&c<81&&v>=1&&v<=9)||puz[c]||g[c]===full[c])return;
+      const right=v===full[c],mine=l.s===ses.eu;FX.play(right?'certo':mine?'erro':'toque');
+      if(right){g[c]=v;notes[c].clear();PEERS[c].forEach(j=>notes[j].delete(v));score[l.s]++;if(!mine)own[c]=1;if(mine)FX.burst(cells[c])}
+      else{score[l.s]--;if(mine){errors++;FX.shake(grid.parentNode)}}
+      render();check()});
+  }
   fit(box,(W,H)=>{const s=Math.floor(Math.min((W-30)/9,(H-30)/9,44));grid.style.gridTemplate=`repeat(9,${s}px)/repeat(9,${s}px)`;grid.style.fontSize=Math.round(s*.6)+'px'});
   render();
 }
@@ -163,16 +184,18 @@ function solveEncaixa(slots,placed){
 }
 R.encaixa={make:makeEncaixa,ENC,solve:solveEncaixa};
 function encaixa(){
-  const quem=modeChips('encaixa',['solo','ze','1x1']),solo=quem==='solo',duo=quem==='1x1',who=names(quem);
-  const level=get('encaixa-nivel','medio'),cfg=ENC[level],N=cfg.n,rk='encaixa-tempo-'+level;
-  levelChips('encaixa',level,false);
-  const score=[0,0],pace={facil:22,medio:20,dificil:18}[level],own=[];let turn=0,wait=pace,racing=false;
-  const slots=makeEncaixa(level);let best=get(rk,0),moves=0,over=false;
+  const quem=modeChips('encaixa',['solo','ze','1x1','online']),solo=quem==='solo',duo=quem==='1x1',on=quem==='online';
+  let ses=null;if(on){ses=entrarOnline('numeros','ze','encaixa');if(!ses)return}
+  const who=on?ses.nomes:names(quem);
+  const level=on?'medio':get('encaixa-nivel','medio'),cfg=ENC[level],N=cfg.n,rk='encaixa-tempo-'+level;
+  if(!on)levelChips('encaixa',level,false);
+  const score=on?Array(ses.max).fill(0):[0,0],pace={facil:22,medio:20,dificil:18}[level],own=[];let turn=0,wait=pace,racing=false;
+  const slots=on?window.BZOnline.semeado(ses.semente,()=>makeEncaixa(level)):makeEncaixa(level);let best=get(rk,0),moves=0,over=false;
   const placed=slots.map(()=>null),fixed=cfg.fixed?0:-1;
   if(cfg.fixed)placed[0]=slots[0].value;
   let sel=cfg.fixed?slots.findIndex((q,i)=>i&&q.cells.some(c=>slots[0].cells.includes(c))):0;
   R.encaixa.last={slots,placed,n:N};
-  setPanel(()=>solo?[['Tempo',sw.text],['Jogadas',moves],['Encaixes',placed.filter(Boolean).length+'/'+slots.length],['Recorde',best?clock(best):'—',1]]:scorePanel(score,duo,placed.filter(v=>!v).length));
+  setPanel(()=>on?[['Tempo',sw.text],...who.map((nm,i)=>[i===ses.eu?'Você':nm.slice(0,7),score[i]]),['Faltam',placed.filter(v=>!v).length,1]]:solo?[['Tempo',sw.text],['Jogadas',moves],['Encaixes',placed.filter(Boolean).length+'/'+slots.length],['Recorde',best?clock(best):'—',1]]:scorePanel(score,duo,placed.filter(v=>!v).length));
   const box=el('div','fit encbox'),grid=el('div','enc',box),list=el('div','nums');
   const used=new Set(slots.flatMap(q=>q.cells));
   const cells=Array.from({length:N*N},(_,i)=>{if(!used.has(i))return el('span','',grid);const b=el('button','',grid);b.onclick=()=>{
@@ -196,6 +219,7 @@ function encaixa(){
     if(was>=0){if(!solo){sel=was;render();return info('Na disputa o número posto não sai')}placed[was]=null;sel=was;return render()}
     if(placed[sel]&&!solo)return info('Escolha uma fileira vazia');
     if(sel===fixed||!fits(v,sel)){FX.play('erro');FX.shake(grid.parentNode);return info('Não encaixa nas casas marcadas')}
+    if(on){sw.start();return ses.enviar({k:sel,v:+v})}
     sw.start();moves++;racing=true;
     if(!solo){
       const player=duo?turn:0,trial=placed.slice();trial[sel]=v;
@@ -209,11 +233,12 @@ function encaixa(){
   }
   function check(){
     if(over||!placed.every(Boolean))return;over=true;sw.stop();
+    if(on){hud();return ses.relatar(lider(score))}
     if(!solo){hud();return versus(score,who,duo)}
     const record=!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}
     done('win','Tudo encaixado!','<p>Todos os números no lugar. O recorde é o menor tempo neste nível.</p>',record);
   }
-  hint(()=>{if(over)return false;const sol=solveEncaixa(slots,placed);
+  if(!on)hint(()=>{if(over)return false;const sol=solveEncaixa(slots,placed);
     if(!sol){info('Algum número está no lugar errado: toque num riscado para tirar');return false}
     if(placed[sel]){const free=placed.findIndex(v=>!v);if(free<0)return false;sel=free}
     render();info(`Aqui vai o ${sol[sel]}`);const b=[...list.querySelectorAll('button')].find(x=>x.textContent===sol[sel]);
@@ -221,6 +246,16 @@ function encaixa(){
   if(quem==='ze')tick(()=>{if(over||!racing||--wait>0)return;wait=pace+rnd(7)-3;
     const sol=solveEncaixa(slots,placed),free=placed.map((v,k)=>v?-1:k).filter(k=>k>=0);if(!sol||!free.length)return;
     const k=pick(free);FX.play('peca');FX.ze('zebom',.25);placed[k]=sol[k];own[k]=1;score[1]++;if(sel===k){const n=placed.findIndex(x=>!x);if(n>=0)sel=n}render();info(`Seu Zé encaixou ${sol[k]}`);check()});
+  if(on){
+    fimOnline(ses,score);
+    // cada lance é "este número vai nesta fileira"; todos os aparelhos conferem igual, então todos chegam ao mesmo placar
+    ses.ouvirTodos(l=>{const k=l.m.k,v=String(l.m.v);if(over||!(k>=0&&k<slots.length)||placed[k]||placed.includes(v)||!fits(v,k))return;
+      const trial=placed.slice();trial[k]=v;
+      if(!solveEncaixa(slots,trial)){score[l.s]--;if(l.s===ses.eu){FX.play('erro');info('Esse não é o lugar dele: -1')}return render()}
+      placed[k]=v;score[l.s]++;own[k]=l.s;FX.play(l.s===ses.eu?'certo':'toque');
+      if(sel===k||placed[sel]){const n=placed.findIndex(x=>!x);if(n>=0)sel=n}
+      render();check()});
+  }
   fit(box,(W,H)=>{const s=Math.floor(Math.min((W-30)/N,(H-26)/N,40));grid.style.gridTemplate=`repeat(${N},${s}px)/repeat(${N},${s}px)`;grid.style.fontSize=Math.round(s*.62)+'px'});
   render();
 }

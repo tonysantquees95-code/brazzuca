@@ -308,6 +308,8 @@ const {stopwatch,tiles:statTiles,result,clock}=window.BZUI;
 const jw=stopwatch(()=>!$('app').closest('body').classList.contains('inmenu')&&!document.body.classList.contains('inarc'));
 let jlv='medio';try{jlv=localStorage.getItem('bz-jong-nivel')||jlv}catch(e){}
 let jq='ze';try{jq=JSON.parse(localStorage.getItem('bz-jong-quem'))||jq}catch(e){}
+// o online só liga por escolha na tela (precisa da conta e da sala de espera); ao abrir o app volta para o computador
+if(jq==='online')jq='ze';
 /* nomes do 1x1: guardados no aparelho, valem para todos os jogos */
 const NOMES={
   get(){let n={};try{n=JSON.parse(localStorage.getItem('bz-nomes'))||{}}catch(e){}
@@ -324,8 +326,11 @@ const NOMES={
       try{localStorage.setItem('bz-nomes',JSON.stringify({a,b}))}catch(e){}sheet.remove();done&&done()};
     no.onclick=()=>sheet.remove();box.append(go,no);sheet.append(box);document.body.appendChild(sheet);campos[0].focus()}
 };
-const duo=()=>jq==='1x1',solo=()=>jq==='solo',jname=w=>duo()?NOMES.get()[w==='you'?0:1]:(w==='you'?'Você':'Seu Zé');
-const lv=()=>duo()?'medio':jlv;
+const duo=()=>jq==='1x1',solo=()=>jq==='solo',online=()=>jq==='online',vs2=()=>duo()||online();
+let sj=null;const qJ=[];
+const whoOf=s=>s===sj.eu?'you':'ze';
+const jname=w=>duo()?NOMES.get()[w==='you'?0:1]:online()?(w==='you'?'Você':(sj&&sj.nomes[1-sj.eu])||'Adversário'):(w==='you'?'Você':'Seu Zé');
+const lv=()=>vs2()?'medio':jlv;
 const jkey=()=>(solo()?'bz-jong-solo':'bz-jong-recorde')+(jlv==='medio'?'':'-'+jlv);
 const jrecTxt=()=>duo()?'1x1':jrec()?jrec()+' pts':'—';
 const jrec=()=>{try{return+localStorage.getItem(jkey())||0}catch(e){return 0}};
@@ -369,28 +374,59 @@ const LINES={
  you:['Eita! Essa foi sorte, né?','Olha só, aprendeu rápido!','Essa eu deixei pra você.','Rapaz... tava de olho nela.'],
  ze:['Presta atenção no mestre!','Essa tava dando sopa.','Mais um cafezinho pra comemorar!','Sou dono do bar e da mesa.'],
  blocked:['Essa tá presa! Precisa de um lado livre e nada em cima.']};
+// online: as peças saem da semente da mesa; os dois celulares refazem a partida lance a lance
+function dealOn(round){const tiles=g.tiles,types=Array.from({length:tiles.length/2},(_,i)=>i%12);
+  window.BZOnline.semeado((sj.semente+round*7919)>>>0,()=>{deal(tiles,types)});g.rs=0}
+function pumpJ(){while(qJ.length&&!g.applying)applyJ(qJ.shift())}
+function applyJ(l){
+  const m=l.m;
+  if(m.r!==undefined){dealOn(m.r);g.tiles.forEach(paint);layout();startTurn(whoOf(m.nv),true);return}
+  if(m.o||g.over||!g.tiles.length||g.turn===null)return;
+  const a=g.tiles.find(t=>t.id===m.a),b=g.tiles.find(t=>t.id===m.b);
+  if(!a||!b||a===b||a.type===undefined||a.type!==b.type)return;
+  g.turn=whoOf(l.s);g.armed=!!m.w&&g.pw[g.turn]>0;g.nv=m.nv;g.sel=null;g.applying=true;remove(a,b);
+}
+function sendPair(a,b){
+  const v=value('you',a.type),extra=g.extra+(g.armed?1:0)+(v.n===3?1:0),last=g.tiles.length===2,me=sj.eu;
+  g.sel=null;g.busy=true;
+  sj.enviar({a:a.id,b:b.id,...(g.armed?{w:1}:{}),...(last?{z:1}:{nv:extra>0?me:1-me})});
+}
 function newGame(){
-  timers.forEach(clearTimeout);timers=[];window.BZFX.reset();
-  const tiles=LAYOUT.map(p=>({...p}));
+  timers.forEach(clearTimeout);timers=[];window.BZFX.reset();qJ.length=0;
+  if(online()){const O=window.BZOnline;sj=O&&O.ativa('jong');
+    if(!sj){$('board').innerHTML='';say('Entrando no modo online…');g={tiles:[],turn:null,sel:null,busy:true,over:true,moves:0,score:{you:0,ze:0},combo:{you:{g:-1,n:0},ze:{g:-1,n:0}},pw:{you:0,ze:0},extra:0};
+      O.lobby('jong',()=>newGame(),()=>{jq='ze';try{localStorage.setItem('bz-jong-quem',JSON.stringify(jq))}catch(e){}newGame()});return}}
+  const tiles=LAYOUT.map((p,i)=>({...p,id:i}));
   const types=Array.from({length:tiles.length/2},(_,i)=>i%12);
-  deal(tiles,types);
-  g={tiles,turn:'you',sel:null,busy:false,over:false,myTurns:0,armed:false,pw:{you:{facil:2,medio:1,dificil:0}[lv()],ze:duo()?1:0},extra:0,
+  if(online())tiles.forEach(t=>t.type=0);else deal(tiles,types);
+  g={tiles,turn:'you',sel:null,busy:false,over:false,myTurns:0,armed:false,pw:{you:{facil:2,medio:1,dificil:0}[lv()],ze:vs2()?1:0},extra:0,rs:0,applying:false,nv:undefined,
      moves:0,score:{you:0,ze:0},combo:{you:{g:-1,n:0},ze:{g:-1,n:0}}};
   $('board').innerHTML='';$('end').hidden=true;pending=null;jw.reset(jongHud);
-  for(const t of tiles){const b=document.createElement('button');b.className='t';t.el=b;b.onclick=()=>tap(t);$('board').appendChild(b);paint(t)}
+  for(const t of tiles){const b=document.createElement('button');b.className='t';t.el=b;b.onclick=()=>tap(t);$('board').appendChild(b);if(!online())paint(t)}
   const m=load();
   names();
   $('pZe').style.display=solo()?'none':'';
-  if(solo())say('Mesa só sua: limpe tudo e faça combos para pontuar mais!');else say(duo()?`1x1 no mesmo celular: ${NOMES.get()[0]} começa!`:m.v+m.d===0?'Chega mais! Aqui no meu boteco quem perde paga o café. Sua vez!':m.v>m.d?`Voltou? Você tá ${m.v} a ${m.d} em mim. Hoje eu tiro a diferença!`:m.v<m.d?`De novo? Tá ${m.d} a ${m.v} pra mim. Coragem, hein!`:`Empatados em ${m.v} a ${m.d}. Hoje desempata!`);
+  $('jongHint').style.display=online()?'none':'';
+  if(online())say('Online: um par por vez, a mesa é a mesma para os dois.');else if(solo())say('Mesa só sua: limpe tudo e faça combos para pontuar mais!');else say(duo()?`1x1 no mesmo celular: ${NOMES.get()[0]} começa!`:m.v+m.d===0?'Chega mais! Aqui no meu boteco quem perde paga o café. Sua vez!':m.v>m.d?`Voltou? Você tá ${m.v} a ${m.d} em mim. Hoje eu tiro a diferença!`:m.v<m.d?`De novo? Tá ${m.d} a ${m.v} pra mim. Coragem, hein!`:`Empatados em ${m.v} a ${m.d}. Hoje desempata!`);
   $('dark').style.display='none';
-  layout();startTurn('you',true);
+  layout();
+  if(online()){
+    // sem jogada dupla escondida: cada um tem uma, e a luz não apaga
+    sj.aoFim=f=>{g.over=true;jw.stop();const r=window.BZOnline.descreverFim(f);say(r.title);
+      later(()=>result({kind:r.kind,title:r.title,text:`<p><b>${g.score.you}</b> a <b>${g.score.ze}</b></p>${r.text?`<p>${r.text}</p>`:''}`,stats:[['Tempo',jw.text],['Jogadas',g.moves],['Modo','Online',1]],again:()=>window.BZOnline.revanche(),menu:openMenu}),600)};
+    sj.aoNovaRodada=()=>newGame();
+    sj.ouvirTodos(l=>{qJ.push(l);pumpJ()});
+    if(sj.rq===0)sj.abrirRodada(0);
+    return;
+  }
+  startTurn('you',true);
 }
 const AV2='<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="24" fill="#e0662f"/><circle cx="24" cy="19" r="9" fill="#fff1d6"/><path d="M8 41q3-12 16-12t16 12q-7 7-16 7T8 41z" fill="#fff1d6"/></svg>';
 function names(){
   ultimaJ='';
-  window.BZP.definir(duo()?'facil':jlv);
+  window.BZP.definir(vs2()?'facil':jlv);
   const z=$('pZe'),svg=z.querySelector('svg');
-  if(duo())svg.outerHTML=AV2;else svg.replaceWith(window.BZP.face());
+  if(vs2())svg.outerHTML=AV2;else svg.replaceWith(window.BZP.face());
   $('pYou').querySelector('small').textContent=jname('you');z.querySelector('small').textContent=jname('ze');
 }
 function paint(t){const [n,gr,art]=T[t.type];t.el.innerHTML=`<u style="color:${G[gr].c}">${G[gr].m}</u>${S(art)}<i style="background:${G[gr].c}"></i>`;t.el.setAttribute('aria-label',`${n}, grupo ${G[gr].n}`)}
@@ -416,29 +452,29 @@ function render(){
 }
 let ultimaJ='';
 function jongVez(who){const v=$('jongVez');if(solo()){v.hidden=true;return}
-  const dup=duo(),idx=who==='you'?0:1,nome=dup?NOMES.get()[idx]:who==='you'?'Você':'Seu Zé';
-  v.hidden=false;v.className='vez v'+idx;v.replaceChildren();const b=document.createElement('b');b.textContent=dup?'VEZ DE '+nome.toUpperCase():who==='you'?'SUA VEZ':'VEZ DO SEU ZÉ';v.append(b);
+  const dup=duo(),idx=online()?(who==='you'?sj.eu:1-sj.eu):who==='you'?0:1,nome=online()?jname(who):dup?NOMES.get()[idx]:who==='you'?'Você':'Seu Zé';
+  v.hidden=false;v.className='vez v'+idx;v.replaceChildren();const b=document.createElement('b');b.textContent=online()?(who==='you'?'SUA VEZ':'VEZ DE '+nome.toUpperCase()):dup?'VEZ DE '+nome.toUpperCase():who==='you'?'SUA VEZ':'VEZ DO SEU ZÉ';v.append(b);
   if(dup&&ultimaJ!==idx+nome){ultimaJ=idx+nome;window.BZP.grito(nome.toUpperCase(),{sub:'sua vez',tom:idx?'vermelho':'azul'})}}
 function startTurn(who,first){
   if(solo())who='you';
   jongVez(who);
-  g.turn=who;g.sel=null;g.armed=false;g.busy=who==='ze'&&!duo();
+  g.turn=who;g.sel=null;g.armed=false;g.busy=who==='ze'&&!vs2();
   $('dark').style.display='none';
-  if(duo()){if(!first)say(`Vez de ${jname(who)}!`)}
+  if(vs2()){if(!first)say(`Vez de ${jname(who)}!`)}
   else if(who==='you'){
     g.myTurns++;
     if(jlv!=='facil'&&(g.myTurns===4||g.myTurns===11))say('Ih, a luz tá piscando... na sua próxima vez ela vai embora!');
     if(jlv!=='facil'&&(g.myTurns===5||g.myTurns===12)){say('Faltou luz! Arraste o dedo na mesa para mover a lanterna.');$('dark').style.display='block'}
   }
   render();
-  if(who==='ze'&&!duo())later(zePlay,1100);
+  if(who==='ze'&&!vs2())later(zePlay,1100);
 }
 function tap(t){
-  if(g.over||g.busy||(g.turn!=='you'&&!duo()))return;
+  if(g.over||g.busy||(g.turn!=='you'&&!duo())||(online()&&sj.pendente))return;
   jw.start();
   if(!freeOf(g.tiles).includes(t)){t.el.classList.remove('nope');void t.el.offsetWidth;t.el.classList.add('nope');say(LINES.blocked[0]);window.BZFX.play('erro');return}
   if(g.sel===t){g.sel=null}
-  else if(g.sel&&g.sel.type===t.type){const a=g.sel;g.sel=null;remove(a,t);return}
+  else if(g.sel&&g.sel.type===t.type){const a=g.sel;g.sel=null;if(online())return sendPair(a,t);remove(a,t);return}
   else g.sel=t;
   window.BZFX.play('peca');render();
 }
@@ -446,28 +482,32 @@ function pairs(){const f=freeOf(g.tiles),out=[];for(let i=0;i<f.length;i++)for(l
 const value=(who,type)=>{const c=g.combo[who],gr=T[type][1],n=c.g===gr?c.n+1:1;return{gr,n,pts:10+(n-1)*5+(n===3?15:0)}};
 function remove(a,b){
   const who=g.turn,v=value(who,a.type);g.busy=true;
-  window.BZFX.play(v.n===3?'grito':'certo');window.BZFX.burst(a.el);window.BZFX.burst(b.el);g.score[who]+=v.pts;if(who==='you'||duo()){g.moves++;jongHud()}g.combo[who]=v.n===3?{g:-1,n:0}:{g:v.gr,n:v.n};
+  window.BZFX.play(v.n===3?'grito':'certo');window.BZFX.burst(a.el);window.BZFX.burst(b.el);g.score[who]+=v.pts;if(who==='you'||vs2()){g.moves++;jongHud()}g.combo[who]=v.n===3?{g:-1,n:0}:{g:v.gr,n:v.n};
   g.tiles=g.tiles.filter(t=>t!==a&&t!==b);
   for(const t of [a,b]){t.el.classList.add('gone');later(()=>t.el.remove(),280)}
-  let again=false,msg=duo()?`${jname(who)} fez um par: +${v.pts}`:pick(window.BZP.falas(who==='you'?'voce':'zebom'));
+  let again=false,msg=vs2()?`${jname(who)} fez um par: +${v.pts}`:pick(window.BZP.falas(who==='you'?'voce':'zebom'));
   if(g.armed){g.armed=false;g.pw[who]--;g.extra++}
-  if(v.n===3){window.BZP.grito('COMBO!',{sub:'+15 e joga de novo'});g.extra++;msg=duo()?`Golpe de combo! ${jname(who)} +15 e joga de novo.`:who==='you'?'Golpe de combo! +15 e você joga de novo.':'GOLPE DO ZÉ! +15 e eu jogo de novo!'}
+  if(v.n===3){window.BZP.grito('COMBO!',{sub:'+15 e joga de novo'});g.extra++;msg=vs2()?`Golpe de combo! ${jname(who)} +15 e joga de novo.`:who==='you'?'Golpe de combo! +15 e você joga de novo.':'GOLPE DO ZÉ! +15 e eu jogo de novo!'}
   if(g.extra>0){g.extra--;again=true}
   say(msg);render();
   later(()=>{
-    if(!g.tiles.length)return end();
+    const livre=()=>{if(online()){g.applying=false;setTimeout(pumpJ,0)}};
+    if(!g.tiles.length){end();return livre()}
     if(!pairs().length){
       const duplas=g.tiles.map(t=>t.type).sort((x,y)=>x-y).filter((_,i)=>i%2===0);
       let msg='Travou tudo! Embaralhei as peças que sobraram.';
-      if(!deal(g.tiles,duplas)){
+      // online: o embaralho usa a semente da mesa, igual nos dois celulares
+      const tenta=()=>online()?window.BZOnline.semeado((sj.semente+7919*(++g.rs)+104729)>>>0,()=>deal(g.tiles,duplas)):deal(g.tiles,duplas);
+      if(!tenta()){
         // miolo preso: remonta as peças que sobraram de baixo para cima
         g.tiles.forEach((t,i)=>Object.assign(t,LAYOUT[i]));
-        if(!deal(g.tiles,duplas))return end(true);
+        if(!tenta()){end(true);return livre()}
         msg='O miolo travou! Remontei a mesa com as peças que sobraram.';
       }
       g.tiles.forEach(paint);layout();say(msg);
     }
-    if(again){g.busy=who==='ze'&&!duo();render();if(g.busy)later(zePlay,900)}
+    if(online()){startTurn(g.nv===undefined?(who==='you'?'ze':'you'):whoOf(g.nv));return livre()}
+    if(again){g.busy=who==='ze'&&!vs2();render();if(g.busy)later(zePlay,900)}
     else startTurn(solo()||who==='ze'?'you':'ze');
   },450);
 }
@@ -482,6 +522,7 @@ function zePlay(){
 function modal(html,label,fn){$('body').innerHTML=html;$('skip').hidden=true;$('card').scrollTop=0;$('go').textContent=label;$('modal').hidden=false;$('go').onclick=()=>{$('modal').hidden=true;fn&&fn()};$('go').focus()}
 function end(stuck){
   g.over=true;jw.stop();$('dark').style.display='none';render();
+  if(online()){const {you,ze}=g.score;g.fim=true;sj.relatar(you===ze?-1:you>ze?sj.eu:1-sj.eu);return}
   const {you,ze}=g.score,m=load(),old=jrec(),record=you>old&&!window.BZFX.used;
   window.BZP.definir(duo()?'facil':jlv);
   const limpou=!g.tiles.length;
@@ -520,15 +561,15 @@ function guide(id,html,label,force){
 $('skipBox').onchange=e=>{skipMemory=e.target.checked;try{localStorage.setItem('bz-sem-guia-'+guideId,skipMemory?'1':'0')}catch(x){}};
 $('help').onclick=()=>guide('jong',HELP+'<h3>Modos</h3><p><b>Solo</b> (limpe a mesa sozinho e bata o seu recorde), <b>contra o computador</b> ou <b>1x1 no celular</b>. No 1x1 cada um tem uma jogada dupla e a luz não apaga.</p><h3>Dica e som</h3><p>São 3 dicas por partida. Partida com dica não conta para o recorde. O alto-falante liga e desliga o som.</p>','Voltar ao jogo',true);
 $('power').onclick=()=>{if((g.turn!=='you'&&!duo())||(!g.armed&&g.pw[g.turn]<=0)||g.busy)return;g.armed=!g.armed;render()};
-$('again').onclick=newGame;
+$('again').onclick=()=>{const O=window.BZOnline;if(jq==='online'&&O&&O.ativaAgora){if(O.emPartida())O.avisar('Na partida online só recomeça com a revanche.');else O.revanche();return}newGame()};
 $('jongHint').onclick=()=>window.BZFX.useHint(()=>{
   if(g.over||g.busy||(g.turn!=='you'&&!duo()))return false;
   const all=pairs();if(!all.length)return false;
   const [a,b]=all.sort((x,y)=>value(g.turn,y[0].type).pts-value(g.turn,x[0].type).pts)[0];
   say('Olha o par piscando!');return window.BZFX.mark(a.el,b.el)});
 {const bar=optBar($('jongLevel')),keep=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-bar.add({key:'quem',title:'Modo',value:jq,options:['solo','ze','1x1'].map(m=>[m,QUEM[m]]),fn:v=>{jq=v;keep('bz-jong-quem',JSON.stringify(v));newGame()}});
-bar.add({key:'nivel',title:'Nível',value:jlv,show:d=>d.quem!=='1x1',options:[['facil','Fácil'],['medio','Médio'],['dificil','Difícil']],fn:v=>{jlv=v;keep('bz-jong-nivel',v);newGame()}})}
+bar.add({key:'quem',title:'Modo',value:jq,options:['solo','ze','1x1','online'].map(m=>[m,QUEM[m]]),fn:v=>{const O=window.BZOnline,troca=()=>{jq=v;keep('bz-jong-quem',JSON.stringify(v));newGame()};if(O&&O.emPartida()&&v!=='online'){O.sair(troca,()=>{});return}if(O&&O.ativaAgora&&v!=='online')O.largar();troca()}});
+bar.add({key:'nivel',title:'Nível',value:jlv,show:d=>d.quem!=='1x1'&&d.quem!=='online',options:[['facil','Fácil'],['medio','Médio'],['dificil','Difícil']],fn:v=>{jlv=v;keep('bz-jong-nivel',v);newGame()}})}
 const lamp=e=>{const r=$('area').getBoundingClientRect(),s=$('dark').style;s.setProperty('--x',(e.clientX-r.left-6)+'px');s.setProperty('--y',(e.clientY-r.top-6)+'px')};
 $('area').style.touchAction='none';
 $('area').addEventListener('pointerdown',lamp);$('area').addEventListener('pointermove',lamp);
@@ -554,7 +595,7 @@ let saved='boteco';try{saved=localStorage.getItem('bj-tema')||saved}catch(e){}
 setTheme(saved);
 let played=false,pending=null;
 function openMenu(){window.BZP.calar();window.BZP.pintar();$('jongTag').textContent=played?'Continuar':'Jogar';$('menu').hidden=false;document.body.classList.add('inmenu')}
-$('back').onclick=openMenu;
+$('back').onclick=()=>{const O=window.BZOnline;if(jq==='online'&&O&&O.ativaAgora){O.sair(openMenu);return}openMenu()};
 $('playJong').onclick=()=>{$('menu').hidden=true;document.body.classList.remove('inmenu');const label=played?'Continuar':'Jogar';played=true;if(pending){const f=pending;pending=null;f();return}if(g.over)newGame();guide('jong',HELP+'<h3>Modos</h3><p>Toque em <b>Mudar</b> para jogar contra o computador ou 1x1 no mesmo celular.</p>',label,false)};
 new ResizeObserver(layout).observe($('area'));
 newGame();
@@ -740,6 +781,20 @@ function passPhone(name,note,fn,lead='Passe o celular para'){
 }
 // chama fn a cada segundo, parando enquanto houver aviso na tela
 function tick(fn){const loop=()=>{if(!$('arc').hidden&&!modalOpen()&&!stage.querySelector('.passa'))fn();later(loop,1000)};later(loop,1000)}
+/* ---------- online (2 a 4 pessoas): ajudas comuns aos jogos ---------- */
+// pega a mesa do jogo; sem mesa abre a sala de espera e devolve null (o jogo sai e a partida começa quando a mesa enche)
+function entrarOnline(id,volta){const O=window.BZOnline,ses=O&&O.ativa(id);if(ses)return ses;info('Entrando no modo online…');O.lobby(id,()=>start(),()=>{put(id+'-quem',volta);start()});return null}
+// "SUA VEZ" / "VEZ DE FULANO" na cor do lugar de quem joga
+function vezOn(ses,seat,sub){const a=$('arcInfo');a.className='vez v'+((seat>=0?seat:0)%4);a.replaceChildren();
+  const dot=document.createElement('i'),b=document.createElement('b');dot.textContent=(seat>=0?seat:0)+1;b.textContent=seat===ses.eu?'SUA VEZ':'VEZ DE '+(ses.nomes[seat]||'…').toUpperCase();a.append(dot,b);
+  if(sub){const sm=document.createElement('small');sm.textContent=sub;a.append(sm)}}
+// barras de progresso de quem está na corrida (Paciência e Forca)
+function corridaBarra(ses){
+  const box=el('div','corrida');
+  const draw=()=>box.replaceChildren(...ses.nomes.map((n,i)=>{const row=document.createElement('div'),b=document.createElement('b'),sp=document.createElement('span'),fi=document.createElement('i'),em=document.createElement('em');
+    row.className='cr s'+(i%4)+(ses.fora[i]?' fora':'');b.textContent=i===ses.eu?'Você':n;fi.style.width=(ses.prog[i]||0)+'%';sp.append(fi);em.textContent=ses.fora[i]?'fora':(ses.prog[i]||0)+'%';row.append(b,sp,em);return row}));
+  ses.aoProgresso=draw;draw();return box;
+}
 const plain=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase();
 
 /* ---------- jogo da velha ---------- */
@@ -816,7 +871,8 @@ const WORDS={
 const PARTS=['<circle cx="100" cy="48" r="13"/>','<path d="M100 61v38"/>','<path d="M100 70L80 88"/>','<path d="M100 70l20 18"/>','<path d="M100 99l-17 28"/>','<path d="M100 99l17 28"/>'];
 let lastWord='',writer=0;const forcaScore=[0,0];
 function forca(){
-  const quem=modeChips('forca',['solo','1x1']);
+  const quem=modeChips('forca',['solo','1x1','online']);
+  if(quem==='online'){const ses=entrarOnline('forca','solo');if(!ses)return;let cat,word;window.BZOnline.semeado(ses.semente,()=>{cat=pick(Object.keys(WORDS));word=pick(WORDS[cat])});return forcaPlay(word,cat,'medio',undefined,ses)}
   const level=get('forca-nivel','medio');levelChips('forca',level);
   if(quem==='solo'){const cat=pick(Object.keys(WORDS));let word;do word=pick(WORDS[cat]);while(word===lastWord);lastWord=word;return forcaPlay(word,cat,level)}
   info('Um escreve a palavra, o outro adivinha');
@@ -832,17 +888,18 @@ function forca(){
     };
   });
 }
-function forcaPlay(word,cat,level,wr){
+function forcaPlay(word,cat,level,wr,ses){
+  const O2=window.BZOnline;
   const duo=wr!==undefined,who=names('1x1'),g=duo?1-wr:0,sfx=level==='medio'?'':'-'+level,limit=duo?6:level==='dificil'?4:6;
   const letters=[...word],hit=new Set(),keys={};let errors=0,over=false,streak=get('forca-seguidas'+sfx,0),best=get('forca-melhor'+sfx,streak),tries=0;
   // no fácil a primeira letra já vem aberta
   const opened=!duo&&level==='facil';if(opened)hit.add(plain(word[0]));
-  setPanel(()=>[['Tempo',sw.text],['Jogadas',tries],['Erros',errors+'/'+limit],duo?['Placar',forcaScore.join('×'),1]:['Recorde',best,1]]);
+  setPanel(()=>[['Tempo',sw.text],['Jogadas',tries],['Erros',errors+'/'+limit],ses?['Online',ses.max+' jogando',1]:duo?['Placar',forcaScore.join('×'),1]:['Recorde',best,1]]);
   stage.insertAdjacentHTML('beforeend','<svg id="hang" viewBox="0 0 150 150" aria-hidden="true"><path d="M15 142h80M35 142V12h65v23"/><g id="body6"></g></svg>');
   const w=el('div');w.id='word';const k=el('div');k.id='keys';
   const isLetter=c=>/[A-Z]/.test(plain(c));
   const draw=reveal=>{w.innerHTML=letters.map(c=>{if(c===' ')return'<span style="width:100%"></span>';if(!isLetter(c))return`<b>${c}</b>`;const ok=hit.has(plain(c));return`<b class="${!ok&&reveal?'miss':''}">${ok||reveal?c:''}</b>`}).join('')};
-  const status=()=>{info(duo?`Vez de ${who[g]}: adivinhe · ${cat?'Dica: '+cat:'Sem dica'}`:`${level==='dificil'?'Sem dica':'Dica: '+cat} · Vitórias seguidas: ${streak}`);hud()};
+  const status=()=>{if(ses&&!over)info('Corrida: descubra a palavra antes dos outros · Dica: '+cat);else if(!ses)info(duo?`Vez de ${who[g]}: adivinhe · ${cat?'Dica: '+cat:'Sem dica'}`:`${level==='dificil'?'Sem dica':'Dica: '+cat} · Vitórias seguidas: ${streak}`);hud()};
   function guess(l){
     if(over||keys[l].disabled)return;keys[l].disabled=true;sw.start();tries++;
     const ok=letters.some(c=>plain(c)===l);keys[l].className=ok?'hit':'no';
@@ -850,31 +907,72 @@ function forcaPlay(word,cat,level,wr){
     if(ok)hit.add(l);else{errors++;$('body6').innerHTML=PARTS.slice(0,errors===limit?6:errors).join('')}
     const won=letters.every(c=>!isLetter(c)||hit.has(plain(c)));
     over=won||errors===limit;draw(over&&!won);
+    if(ses){
+      const seen=letters.filter(c=>isLetter(c)&&hit.has(plain(c))).length,tot=letters.filter(isLetter).length;
+      if(won)ses.relatar(ses.eu);
+      else if(over){ses.ficarFora();info('Você errou demais! Aguarde: se mais alguém acertar, ele vence.');hud()}
+      else{ses.progresso(seen*100/tot);status()}
+      return;
+    }
     if(over&&duo){const win=won?g:wr;forcaScore[win]++;status();done('win',`${who[win]} venceu!`,`<p>A palavra era <b>${word}</b>.</p><p>${who[0]} ${forcaScore[0]} · ${who[1]} ${forcaScore[1]}</p><p>Em “Jogar de novo” os papéis trocam.</p>`,false,900)}
     else if(over){streak=won?streak+1:0;put('forca-seguidas'+sfx,streak);const record=streak>best&&!FX.used;if(record){best=streak;put('forca-melhor'+sfx,best)}status();done(won?'win':'lose',won?'Acertou!':'Foi pra forca!',`<p>A palavra era <b>${word}</b>.</p><p>Vitórias seguidas: ${streak}. O recorde é a maior sequência.</p>`,record,900)}
     else status();
   }
   for(const l of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'){const b=el('button','',k);b.textContent=l;b.onclick=()=>guess(l);keys[l]=b}
-  hint(()=>{if(over)return false;const l=letters.map(plain).find(c=>/[A-Z]/.test(c)&&!hit.has(c));if(!l)return false;
+  if(!ses)hint(()=>{if(over)return false;const l=letters.map(plain).find(c=>/[A-Z]/.test(c)&&!hit.has(c));if(!l)return false;
     info('Experimente a letra que está piscando');return FX.mark(keys[l])});
   cur.key=e=>{const l=plain(e.key);if(keys[l])guess(l)};
   if(opened)keys[plain(word[0])]&&(keys[plain(word[0])].disabled=true,keys[plain(word[0])].className='hit');
+  if(ses){
+    stage.insertBefore(corridaBarra(ses),stage.firstChild);
+    ses.aoFim=f=>{over=true;sw.stop();draw(true);const r=O2.descreverFim(f);done(r.kind,r.title,`<p>A palavra era <b>${word}</b>.</p>${r.text?`<p>${r.text}</p>`:''}`,false,700)};
+    ses.aoNovaRodada=()=>start();
+  }
   draw();status();
 }
 
 /* ---------- memória ---------- */
 function memoria(){
-  const quem=modeChips('memoria',['solo','ze','1x1']),solo=quem==='solo',duo=quem==='1x1',who=names(quem);
-  const level=get('memoria-nivel','medio'),[cols,rows]={facil:[3,4],medio:[4,4],dificil:[4,6]}[level],n=cols*rows/2;
-  levelChips('memoria',level,false);
+  const quem=modeChips('memoria',['solo','ze','1x1','online']),solo=quem==='solo',duo=quem==='1x1',on=quem==='online',O=window.BZOnline;
+  let ses=null;if(on){ses=entrarOnline('memoria','ze');if(!ses)return}
+  const who=on?ses.nomes:names(quem);
+  // online: a mesa de 2 usa 8 pares e a de 3 ou 4 usa 12, igual para todo mundo
+  const level=on?(ses.max>2?'dificil':'medio'):get('memoria-nivel','medio'),[cols,rows]={facil:[3,4],medio:[4,4],dificil:[4,6]}[level],n=cols*rows/2;
+  if(!on)levelChips('memoria',level,false);
   const box=el('div','fit'),grid=el('div','grid',box);
-  const ids=shuffle(T.map((_,i)=>i)).slice(0,n),deck=shuffle(ids.concat(ids));
-  let open=[],moves=0,found=0,turn=0,best=get('memoria-melhor-'+level,0);const pairs=[0,0],seen=new Set(),cards=[];
+  const mk=()=>{const ids=shuffle(T.map((_,i)=>i)).slice(0,n);return shuffle(ids.concat(ids))};
+  const deck=on?O.semeado(ses.semente,mk):mk();
+  let open=[],moves=0,found=0,turn=0,best=get('memoria-melhor-'+level,0);const pairs=on?Array(ses.max).fill(0):[0,0],seen=new Set(),cards=[];
   // chance de o Seu Zé guardar cada carta que aparece
   const keep={facil:.3,medio:.6,dificil:.92}[level];
-  setPanel(()=>solo?[['Tempo',sw.text],['Jogadas',moves],['Pares',found+'/'+n],['Recorde',best||'—',1]]
+  setPanel(()=>on?[['Tempo',sw.text],...who.map((nm,i)=>[i===ses.eu?'Você':nm.slice(0,7),pairs[i]]),['Faltam',n-found,1]]
+    :solo?[['Tempo',sw.text],['Jogadas',moves],['Pares',found+'/'+n],['Recorde',best||'—',1]]
     :[['Tempo',sw.text],[duo?who[0]:'Você',pairs[0]],[duo?who[1]:'Seu Zé',pairs[1]],['Faltam',n-found,1]]);
-  const status=()=>{info(solo?'Recorde: menos jogadas neste nível':!duo&&turn===1?'Vez do Seu Zé':duo?`Vez do ${who[turn]}: par certo joga de novo`:'Sua vez: par certo joga de novo');hud()};
+  let started=false,opened=[],over=false;
+  const statusOn=()=>{if(!started)info('Preparando a mesa…');else if(!over)vezOn(ses,ses.vez,'par certo joga de novo');hud()};
+  const nextSeat=()=>{for(let i=1;i<=ses.max;i++){const q=(ses.eu+i)%ses.max;if(!ses.fora[q])return q}return ses.eu};
+  // online: cada carta virada é um lance; o servidor põe os lances em fila e os celulares aplicam na mesma ordem
+  function clickOn(c){
+    if(!started||over||!ses.minhaVez||ses.pendente||opened.length===2||!c.el.classList.contains('back'))return;
+    const second=opened.length===1,match=second&&opened[0].id===c.id,last=match&&found+1===n;
+    sw.start();ses.enviar({a:cards.indexOf(c),...(last?{z:1}:{nv:second&&!match?nextSeat():ses.eu})});
+  }
+  function applyOn(l){
+    const m=l.m;
+    if(m.r!==undefined){started=true;return statusOn()}
+    if(m.a===undefined||over)return;
+    const c=cards[m.a];if(!c||c.found||opened.includes(c))return;
+    FX.play('carta');c.el.classList.remove('back');c.el.setAttribute('aria-label',T[c.id][0]);opened.push(c);
+    if(opened.length===2){
+      moves++;const [a,b]=opened;opened=[];
+      if(a.id===b.id){a.found=b.found=true;found++;pairs[l.s]++;
+        later(()=>{FX.play('certo');FX.burst(a.el);FX.burst(b.el);for(const x of [a,b])x.el.classList.add('found','p'+(l.s%4+1))},450);
+        if(found===n){over=true;sw.stop();hud();const top=Math.max(...pairs),lid=pairs.map((p,i)=>p===top?i:-1).filter(i=>i>=0);ses.relatar(lid.length===1?lid[0]:-1);return}
+      }else later(()=>{hide(a);hide(b)},800);
+    }
+    statusOn();
+  }
+  const status=()=>{if(on)return statusOn();info(solo?'Recorde: menos jogadas neste nível':!duo&&turn===1?'Vez do Seu Zé':duo?`Vez do ${who[turn]}: par certo joga de novo`:'Sua vez: par certo joga de novo');hud()};
   const hide=c=>{c.el.classList.add('back');c.el.setAttribute('aria-label','Carta virada')};
   const zeTurn=()=>!solo&&!duo&&turn===1;
   function flip(c){
@@ -904,15 +1002,22 @@ function memoria(){
     if(a===b)return done('draw','Empate!',text);
     done(duo||w===0?'win':'lose',duo?`${who[w]} venceu!`:w===0?'Você venceu!':'Seu Zé venceu',text);
   }
-  hint(()=>{if(zeTurn()||open.length>1)return false;
+  if(!on)hint(()=>{if(zeTurn()||open.length>1)return false;
     const a=open[0]||pick(cards.filter(c=>!c.found));if(!a)return false;
     const b=cards.find(c=>c!==a&&!c.found&&c.id===a.id);info('Preste atenção nas cartas piscando');return FX.mark(open[0]?null:a.el,b.el)});
   deck.forEach(id=>{const c={id,el:el('button','cell card',grid)};cards.push(c);c.el.innerHTML=`<svg viewBox="0 0 100 100" aria-hidden="true">${T[id][2]}</svg>`;hide(c);
     c.el.onclick=()=>{
+      if(on)return clickOn(c);
       if(zeTurn()||open.length===2||!c.el.classList.contains('back'))return;
       sw.start();flip(c);
     }});
   fit(box,(W,H)=>{const w=Math.floor(Math.min((W-(cols-1)*7)/cols,(H-12-(rows-1)*7)/rows/1.1,100)),h=Math.round(w*1.1);grid.style.gridTemplate=`repeat(${rows},${h}px)/repeat(${cols},${w}px)`});
+  if(on){
+    ses.aoFim=f=>{over=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p>${who.map((nm,i)=>nm+' '+pairs[i]).join(' · ')}</p>${r.text?`<p>${r.text}</p>`:''}`,false,700)};
+    ses.aoNovaRodada=()=>start();
+    ses.ouvirTodos(applyOn);
+    if(ses.rq===0)ses.abrirRodada(0);
+  }
   status();
 }
 
@@ -946,10 +1051,14 @@ function path(a,b){const x=a%N,y=a/N|0,dx=b%N-x,dy=(b/N|0)-y,len=Math.max(Math.a
   if(dx&&dy&&Math.abs(dx)!==Math.abs(dy))return[a];
   return Array.from({length:len+1},(_,i)=>(y+Math.sign(dy)*i)*N+x+Math.sign(dx)*i)}
 function caca(){
-  const quem=modeChips('caca',['solo','ze','1x1']),solo=quem==='solo',duo=quem==='1x1',who=names(quem);
-  const level=get('caca-nivel','medio'),cfg=CACA[level],rk='caca-tempo'+(level==='medio'?'':'-'+level);N=cfg.n;
-  levelChips('caca',level,false);
-  const theme=pick(Object.keys(THEMES_W).filter(t=>THEMES_W[t].filter(w=>w.length<=N).length>=cfg.count)),{g,placed}=build(THEMES_W[theme],cfg);
+  const quem=modeChips('caca',['solo','ze','1x1','online']),solo=quem==='solo',duo=quem==='1x1',on=quem==='online',O=window.BZOnline;
+  let ses=null;if(on){ses=entrarOnline('caca','ze');if(!ses)return}
+  const who=on?ses.nomes:names(quem);
+  const level=on?'medio':get('caca-nivel','medio'),cfg=CACA[level],rk='caca-tempo'+(level==='medio'?'':'-'+level);N=cfg.n;
+  if(!on)levelChips('caca',level,false);
+  const mkW=()=>{const theme=pick(Object.keys(THEMES_W).filter(t=>THEMES_W[t].filter(w=>w.length<=N).length>=cfg.count));return{theme,...build(THEMES_W[theme],cfg)}};
+  // online: a mesma sopa para todos, sorteada pela semente da mesa
+  const {theme,g,placed}=on?O.semeado(ses.semente,mkW):mkW();
   const box=el('div','fit'),soup=el('div','',box);soup.id='soup';
   const list=el('div');list.id='list';
   const tags=placed.map(p=>{const i=el('i','',list);i.textContent=p.word;return i});
@@ -957,21 +1066,23 @@ function caca(){
   let first=null,down=false,sel=[],found=0,moves=0,best=get(rk,0);
   const total=placed.length;
   // no 1x1 cada vez dura 30 segundos; contra o Zé, ele acha uma palavra a cada tanto
-  const TURN=30,pace={facil:30,medio:20,dificil:13}[level],score=[0,0];let turn=0,left=TURN,wait=pace,racing=false,over=false;
+  const TURN=30,pace={facil:30,medio:20,dificil:13}[level],score=on?Array(ses.max).fill(0):[0,0];let turn=0,left=TURN,wait=pace,racing=false,over=false;
   const act=duo?el('div','chips'):null;
-  setPanel(()=>solo?[['Tempo',sw.text],['Jogadas',moves],['Achadas',found+'/'+total],['Recorde',best?clock(best):'—',1]]
+  setPanel(()=>on?[['Tempo',sw.text],...who.map((nm,i)=>[i===ses.eu?'Você':nm.slice(0,7),score[i]]),['Faltam',total-found,1]]
+    :solo?[['Tempo',sw.text],['Jogadas',moves],['Achadas',found+'/'+total],['Recorde',best?clock(best):'—',1]]
     :duo?[['Vez',left+'s'],[who[0],score[0]],[who[1],score[1]],['Faltam',total-found,1]]
     :[['Tempo',sw.text],['Você',score[0]],['Seu Zé',score[1]],['Faltam',total-found,1]]);
   const status=()=>{info(duo?`Tema: ${theme} · Vez do ${who[turn]}`:`Tema: ${theme}`);hud()};
   function finish(){
     over=true;sw.stop();hud();
+    if(on){const top=Math.max(...score),lid=score.map((p,i)=>p===top?i:-1).filter(i=>i>=0);return ses.relatar(lid.length===1?lid[0]:-1)}
     if(solo){const record=!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}hud();return done('win','Achou todas!',`<p>Tema ${theme} completo. O recorde é o menor tempo.</p>`,record)}
     const [a,b]=score,w=a>b?0:1,text=`<p>${who[0]} ${a} · ${who[1]} ${b}</p>`;
     if(a===b)return done('draw','Empate!',text);
     done(duo||w===0?'win':'lose',duo?`${who[w]} venceu!`:w===0?'Você venceu!':'Seu Zé venceu',text);
   }
   function take(k,player){
-    FX.play('certo');FX.burst(cells[placed[k].cells[0]]);if(quem==='ze')FX.ze(player?'zebom':'voce',.5);placed[k].ok=true;found++;score[player]++;const cls=player&&!duo?'ze':'found';placed[k].cells.forEach(i=>cells[i].classList.add(cls));tags[k].className=player&&!duo?'ze':'ok';status();
+    FX.play('certo');FX.burst(cells[placed[k].cells[0]]);if(quem==='ze')FX.ze(player?'zebom':'voce',.5);placed[k].ok=true;found++;score[player]++;const cls=on?(player===ses.eu?'found':'ze'):player&&!duo?'ze':'found';placed[k].cells.forEach(i=>cells[i].classList.add(cls));tags[k].className=player&&!duo?'ze':'ok';status();
     if(found===total)finish();
   }
   function swap(){turn=1-turn;left=TURN;first=null;down=false;mark([]);status();passPhone(who[turn],'Você tem 30 segundos.',status,'Agora é a vez de')}
@@ -982,10 +1093,11 @@ function caca(){
     const text=sel.map(i=>g[i]).join(''),back=[...text].reverse().join('');
     const k=placed.findIndex(p=>!p.ok&&(p.s===text||p.s===back));
     if(k<0)return false;
+    if(on){sw.start();ses.enviar({k});return true}
     take(k,duo?turn:0);
     return true;
   }
-  hint(()=>{if(over)return false;const p=pick(placed.filter(p=>!p.ok));if(!p)return false;
+  if(!on)hint(()=>{if(over)return false;const p=pick(placed.filter(p=>!p.ok));if(!p)return false;
     info(`${p.word} começa na letra piscando`);return FX.mark(cells[p.cells[0]])});
   // vale arrastar o dedo ou tocar na primeira e depois na última letra
   soup.onpointerdown=e=>{const i=at(e);if(i===null||over)return;sw.start();racing=true;down=true;soup.setPointerCapture(e.pointerId);
@@ -998,6 +1110,11 @@ function caca(){
     if(rest.length){const k=pick(rest);take(k,1);if(!over)info(`Seu Zé achou ${placed[k].word}!`)}});
   if(duo){const b=el('button','',act);b.textContent='Passar a vez';b.onclick=()=>{if(!over)swap()};tick(()=>{if(over)return;if(--left<=0)swap();else hud()});
     passPhone(who[0],'Você tem 30 segundos para achar palavras.',status,'Quem começa')}
+  if(on){
+    ses.ouvirTodos(l=>{const k=l.m.k;if(over||!(k>=0&&k<total)||placed[k].ok)return;take(k,l.s);if(!over&&l.s!==ses.eu)info(`${who[l.s]} achou ${placed[k].word}!`)});
+    ses.aoFim=f=>{over=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p>${who.map((nm,i)=>nm+' '+score[i]).join(' · ')}</p>${r.text?`<p>${r.text}</p>`:''}`,false,700)};
+    ses.aoNovaRodada=()=>start();
+  }
   fit(box,(W,H)=>{const s=Math.floor(Math.min((W-26)/N,(H-22)/N,46));soup.style.gridTemplate=`repeat(${N},${s}px)/repeat(${N},${s}px)`;soup.style.fontSize=Math.round(s*.56)+'px'});
   status();
 }
@@ -1036,7 +1153,8 @@ const DOM={
   }
 };
 function domino(){
-  const quem=modeChips('domino',['ze','1x1']),duo=quem==='1x1',who=names(quem);
+  const quem=modeChips('domino',['ze','1x1','online']);if(quem==='online')return dominoOnline();
+  const duo=quem==='1x1',who=names(quem);
   const level=get('domino-nivel','medio'),mode=get('domino-modo','soma'),META=mode==='soma'?50:6;
   const rk='domino-tempo-'+level+(mode==='soma'?'':'-batida');let best=get(rk,0);
   const sc={v:0,z:0};let hand,ze,pile,line,turn,sel=null,passes=0,moves=0,round=0,over=false,starter=null,must=null,knock=null,fresh=null;
@@ -1137,6 +1255,104 @@ function domino(){
     info(`Boa pedra para jogar ${o.side==='E'?'na esquerda':'na direita'}`);return FX.mark(mine.children[o.i])});
   observer=new ResizeObserver(()=>line&&size());observer.observe(table);
   deal();
+}
+
+/* dominó online: de 2 a 4 pessoas (a mesa de 4 joga em duplas: 1º e 3º contra 2º e 4º) */
+function dominoOnline(){
+  const O=window.BZOnline,ses=entrarOnline('domino','ze');if(!ses)return;
+  const N=ses.max,eq=ses.eq,META=50,team=s=>eq?s%2:s,who=ses.nomes;
+  const tname=t=>eq?(t===ses.equipe?'Sua dupla':'A dupla rival'):(t===ses.eu?'Você':who[t]);
+  const score=[0,0];
+  let hands=[],pile=[],line=[],turn=-1,passes=0,round=0,over=false,matchOver=false,sel=null,must=null,fresh=null,roundOver=null,starter=0,moves=0;
+  setPanel(()=>[['Tempo',sw.text],...score.map((p,t)=>[eq?(t===ses.equipe?'Sua dupla':'Rival'):(t===ses.eu?'Você':who[t].slice(0,7)),p+'/'+META]),['Meta',META,1]]);
+  const count=el('div','domCount'),backs=el('div','domBacks'),table=el('div','fit domTable'),chain=el('div','domChain',table),act=el('div','chips'),mine=el('div','domHand');
+  const tile=(t,cls,tag='span',parent)=>{const e=el(tag,'dom '+cls,parent);e.innerHTML=half(t[0])+half(t[1]);e.setAttribute('aria-label',`Pedra ${t[0]} e ${t[1]}`);return e};
+  const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=fn};
+  const size=()=>{let s=40;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
+  // as pedras saem da semente: os celulares embaralham igual e só mostram a mão de quem está com ele
+  function deal(q){
+    const per=N===2?7:6;
+    for(let k=0;;k++){
+      const all=O.semeado((ses.semente+q*7919+k*104729)>>>0,()=>shuffle(DOM.set()));
+      hands=Array.from({length:N},(_,i)=>all.slice(i*per,(i+1)*per));pile=N===2?all.slice(14):[];
+      if(q>1||hands.some(h=>h.some(t=>t[0]===t[1])))return;
+    }
+  }
+  // sai quem tem a maior carroça (6-6, depois 5-5...)
+  function opener(){for(let n=6;n>=0;n--)for(let s=0;s<N;s++){const i=hands[s].findIndex(t=>t[0]===n&&t[1]===n);if(i>=0)return{seat:s,i,n}}return null}
+  function render(){
+    const my=ses.eu,mineH=hands[my]||[],myTurn=turn===my&&!over&&!ses.pendente;
+    count.textContent=`Rodada ${round||1} · `+hands.map((h,i)=>i===my?'':`${who[i]}: ${h.length}`).filter(Boolean).join(' · ')+(N===2?` · Monte: ${pile.length}`:'');
+    backs.replaceChildren(...(N===2?(hands[1-my]||[]).map(()=>document.createElement('i')):[]));
+    chain.innerHTML='';line.forEach(t=>tile(t,(t[0]===t[1]?'double':'flat')+(t===fresh?' drop':''),'span',chain));fresh=null;
+    if(!line.length)chain.textContent=round?'Mesa vazia':'Preparando a mesa…';
+    mine.innerHTML='';act.innerHTML='';
+    mineH.forEach((t,i)=>{const fits=myTurn&&DOM.sides(t,line).length>0&&(must===null||must===i);
+      const b=tile(t,'mine'+(fits?' fits':'')+(sel===i?' sel':''),'button',mine);b.onclick=()=>choose(i)});
+    if(myTurn){
+      if(sel!==null){button('← Na esquerda',()=>play(sel,'E'));button('Na direita →',()=>play(sel,'D'))}
+      else if(!mineH.some(t=>DOM.sides(t,line).length))button(pile.length?'Comprar pedra':'Passar a vez',pile.length?buy:pass);
+    }
+    if(roundOver&&!matchOver)button('Próxima rodada',()=>ses.abrirRodada(roundOver.starter));
+    size();hud();
+    if(over&&roundOver)info(roundOver.msg);
+    else if(!over&&turn>=0){
+      const sub=!line.length&&must!==null&&turn===my?'Comece pela carroça piscando':(eq?(team(turn)===ses.equipe?'sua dupla':'dupla rival'):'');
+      vezOn(ses,turn,sub);
+    }else if(!round)info('Preparando a mesa…');
+  }
+  function choose(i){
+    if(turn!==ses.eu||over||ses.pendente||(must!==null&&must!==i))return;
+    const t=hands[ses.eu][i],s=DOM.sides(t,line);if(!s.length)return;
+    const L=line.length&&line[0][0],R=line.length&&line[line.length-1][1];
+    if(s.length===2&&L!==R){sel=sel===i?null:i;render();info('Em qual ponta?')}else play(i,s[0]);
+  }
+  function play(i,side){
+    const t=hands[ses.eu][i],fim=hands[ses.eu].length===1;sel=null;sw.start();
+    ses.enviar({a:t[0],b:t[1],l:side==='D'?1:0,...(fim?{z:1}:{nv:(ses.eu+1)%N})});
+  }
+  const buy=()=>{if(!ses.pendente)ses.enviar({c:1,nv:ses.eu})};
+  const pass=()=>{if(ses.pendente)return;const z=passes+1>=N;ses.enviar({p:1,...(z?{z:1}:{nv:(ses.eu+1)%N})})};
+  function fimDaRodada(seat,locked){
+    over=true;turn=-1;
+    const sums=hands.map(DOM.sum),tsum=t=>sums.reduce((a,v,i)=>team(i)===t?a+v:a,0);
+    let w=null;
+    if(!locked)w=team(seat);else{const a=tsum(0),b=tsum(1);w=a<b?0:b<a?1:null}
+    const pts=w===null?0:tsum(1-w);
+    if(w!==null){score[w]+=pts;
+      const mem=sums.map((v,i)=>[v,i]).filter(([v,i])=>team(i)===w).sort((a,b)=>a[0]-b[0]);
+      starter=locked?mem[0][1]:seat}
+    const msg=(locked?'Jogo trancado! ':'')+(w===null?'Mãos iguais: ninguém pontua.':`${tname(w)} levou ${pts} ponto${pts===1?'':'s'}.`);
+    window.BZP.grito(locked?'TRANCOU!':'BATEU!',{tom:locked?'azul':'ouro',sub:w===null?'Ninguém pontua':`${tname(w)} +${pts}`});
+    roundOver={msg,starter};
+    if(w!==null&&score[w]>=META){matchOver=true;sw.stop();hud();render();ses.relatar(w);return}
+    render();
+  }
+  function applyOn(l){
+    const m=l.m;
+    if(m.r!==undefined){
+      round=m.r;deal(round);line=[];passes=0;over=false;roundOver=null;sel=null;fresh=null;turn=m.nv;starter=m.nv;must=null;
+      if(round===1){const o=opener();if(o&&o.seat===turn)must=o.i}
+      return render();
+    }
+    if(m.o||matchOver)return;
+    const seat=l.s,h=hands[seat];if(!h||over)return;
+    if(m.c){if(pile.length)h.push(pile.pop());FX.play('carta');turn=m.nv}
+    else if(m.p){passes++;if(m.z)return fimDaRodada(seat,true);turn=m.nv}
+    else{
+      const i=h.findIndex(t=>(t[0]===m.a&&t[1]===m.b)||(t[0]===m.b&&t[1]===m.a));if(i<0)return;
+      const t=h[i];FX.play('peca');DOM.put(t,line,m.l?'D':'E');fresh=m.l?line[line.length-1]:line[0];h.splice(i,1);passes=0;must=null;
+      if(!h.length)return fimDaRodada(seat,false);
+      turn=m.nv;
+    }
+    render();
+  }
+  ses.aoFim=f=>{over=true;matchOver=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p>${tname(0===ses.equipe?0:1)} ${score[ses.equipe]} · ${eq?'Rival':'Adversário'} ${score[1-ses.equipe]}</p>${r.text?`<p>${r.text}</p>`:''}`,false,1200)};
+  ses.aoNovaRodada=()=>start();
+  observer=new ResizeObserver(()=>line&&size());observer.observe(table);
+  ses.ouvirTodos(applyOn);
+  if(ses.rq===0){deal(1);const o=opener();ses.abrirRodada(o.seat)}
+  render();
 }
 
 /* ---------- damas (regras brasileiras) ---------- */
@@ -1322,7 +1538,7 @@ $('arcHelp').onclick=()=>guide(cur.id,helpOf(cur.id),'Voltar ao jogo',true);
 addEventListener('keydown',e=>{if(cur&&cur.key&&$('modal').hidden&&!e.ctrlKey&&!e.metaKey&&e.key.length===1)cur.key(e)});
 for(const b of document.querySelectorAll('[data-game]'))b.onclick=()=>open(b.dataset.game);
 // porta de entrada para os jogos dos outros arquivos
-window.BZG={start,hint,levelChips,modeChips,names,passPhone,tick,modalOpen,el,chips,info,setPanel,done,later,fit,get,put,sw,stage,hud,clock,pick,shuffle,rnd,
+window.BZG={entrarOnline,vezOn,corridaBarra,start,hint,levelChips,modeChips,names,passPhone,tick,modalOpen,el,chips,info,setPanel,done,later,fit,get,put,sw,stage,hud,clock,pick,shuffle,rnd,
   register(id,def){GAMES[id]=def;const b=document.createElement('button');b.className='game glass';b.dataset.game=id;
     b.innerHTML=`${def.icon}<span><b>${def.title}</b><small>${def.sub}</small></span><em>Jogar</em>`;b.onclick=()=>open(id);
     document.getElementById('more').appendChild(b)}};

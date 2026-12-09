@@ -1,6 +1,6 @@
 // Vira Cor, Truco (paulista e gaúcho) e Paciência
 (()=>{
-const {el,chips,info,setPanel,done,later,fit,get,put,sw,stage,hud,clock,pick,shuffle,rnd,register,levelChips,modeChips,names,passPhone,hint}=window.BZG;
+const {el,chips,info,setPanel,done,later,fit,get,put,sw,stage,hud,clock,pick,shuffle,rnd,register,levelChips,modeChips,names,passPhone,hint,entrarOnline,vezOn,corridaBarra}=window.BZG;
 const FX=window.BZFX;
 const R=window.__bzR=window.__bzR||{};
 const restart=()=>document.getElementById('arcNew').click();
@@ -65,8 +65,84 @@ const VC={
   can(card,top,color,hand){if(card.v==='+4')return!hand.some(x=>x.c===color);if(card.c===4)return true;return card.c===color||card.v===top.v},
 };
 R.viracor=VC;
+/* vira cor online (2 a 4 pessoas): todos os aparelhos refazem a partida lance a lance, na mesma ordem */
+function viracorOnline(){
+  const O=window.BZOnline,ses=entrarOnline('viracor','ze');if(!ses)return;
+  const N=ses.max,who=ses.nomes;
+  let deck=[],pile=[],hands=[],color=0,turn=-1,dir=1,over=false,drawn=null,wild=null,round=0;
+  setPanel(()=>[['Tempo',sw.text],...who.map((nm,i)=>[i===ses.eu?'Você':nm.slice(0,7),(hands[i]||[]).length]),['Monte',deck.length,1]]);
+  const ze=el('span','tag'),table=el('div','mesa'),mid=el('div','row',table),colorTag=el('span','tag',table),act=el('div','chips'),mine=el('div','hand');
+  const card=(c,tag,parent,cls='')=>{const e=el(tag,`crd vc c${c.c} ${cls}`,parent);const m=c.c<4?MARKS[c.c]:'';e.innerHTML=`<i>${m}</i><b>${c.v}</b>`;
+    e.setAttribute('aria-label',`${c.v}${c.c<4?' '+COLORS[c.c]:' coringa'}`);return e};
+  const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=fn};
+  const step=(from,k,d=dir)=>((from+d*k)%N+N)%N;
+  // monte esgotado: a pilha (menos a de cima) é embaralhada de novo, igual em todos os aparelhos
+  const refilled=()=>{if(deck.length||pile.length<2)return{deck,pile};const top=pile[pile.length-1],rest=pile.slice(0,-1);
+    return{deck:O.semeado((ses.semente+rest.length*7919+round)>>>0,()=>shuffle(rest)),pile:[top]}};
+  const peek=()=>{const r=refilled();return r.deck[r.deck.length-1]};
+  function take(seat,n){for(let i=0;i<n;i++){const r=refilled();deck=r.deck;pile=r.pile;if(deck.length)hands[seat].push(deck.pop())}}
+  const top=()=>pile[pile.length-1];
+  function render(){
+    const my=ses.eu,myTurn=turn===my&&!over&&!ses.pendente&&!wild;
+    ze.textContent=who.map((nm,i)=>i===my?'':`${nm}: ${(hands[i]||[]).length}`).filter(Boolean).join(' · ')+` · Monte: ${deck.length}`;
+    mid.innerHTML='';if(pile.length){back(mid,'button').onclick=buy;card(top(),'span',mid,'play');colorTag.textContent=`Cor da vez: ${MARKS[color]} ${COLORS[color]}`}else colorTag.textContent='Preparando a mesa…';
+    mine.innerHTML='';
+    (hands[my]||[]).forEach((c,i)=>{const ok=myTurn&&(drawn===null||drawn===c)&&VC.can(c,top(),color,hands[my]);card(c,'button',mine,ok?'fits':'dim').onclick=()=>ok&&play(i)});
+    act.innerHTML='';
+    if(wild)COLORS.forEach((n,i)=>button(`${MARKS[i]} ${n}`,()=>{const f=wild;wild=null;f(i)}));
+    else if(myTurn){if(drawn===null)button('Comprar carta',buy);else button('Passar a vez',()=>{drawn=null;ses.enviar({p:1,nv:step(my,1)})})}
+    if(!over&&turn>=0)vezOn(ses,turn,dir===1?'sentido →':'sentido ←');else if(!over)info('Preparando a mesa…');
+    hud();
+  }
+  function buy(){const my=ses.eu;if(over||turn!==my||ses.pendente||wild||drawn!==null||!pile.length)return;
+    sw.start();const c=peek();ses.enviar({d:1,nv:c&&VC.can(c,top(),color,[...hands[my],c])?my:step(my,1)})}
+  function play(i){
+    const my=ses.eu,c=hands[my][i];
+    if(c.c===4&&!wild){wild=col=>play2(i,col);render();return info('Escolha a nova cor')}
+    play2(i,undefined);
+  }
+  function play2(i,col){
+    const my=ses.eu,c=hands[my][i];sw.start();drawn=null;
+    if(hands[my].length===1)return ses.enviar({i,z:1,...(col!==undefined?{col}:{})});
+    let d=dir,k=1;
+    if(c.v==='⇄'){if(N===2)k=2;else d=-dir}
+    else if(c.v==='Ø'||c.v==='+2'||c.v==='+4')k=2;
+    ses.enviar({i,nv:step(my,k,d),...(col!==undefined?{col}:{})});
+  }
+  function applyOn(l){
+    const m=l.m;
+    if(m.r!==undefined){
+      round=m.r;deck=O.semeado((ses.semente+round*7919)>>>0,()=>shuffle(VC.deck()));pile=[];hands=Array.from({length:N},()=>[]);dir=1;over=false;drawn=null;wild=null;
+      for(let k=0;k<7;k++)for(let s=0;s<N;s++)hands[s].push(deck.pop());
+      while(!/^[0-9]$/.test(deck[deck.length-1].v))deck.unshift(deck.pop());
+      pile.push(deck.pop());color=pile[0].c;turn=m.nv;return render();
+    }
+    if(m.o||over||!hands[l.s])return;
+    const seat=l.s;
+    if(m.d){take(seat,1);FX.play('carta');const c=hands[seat][hands[seat].length-1];
+      drawn=VC.can(c,top(),color,hands[seat])&&seat===ses.eu?c:null;turn=m.nv;
+      if(seat===ses.eu&&drawn)info('Você pode jogar a carta comprada');return render()}
+    if(m.p){drawn=null;turn=m.nv;return render()}
+    const c=hands[seat][m.i];if(!c)return;
+    FX.play(c.v==='+4'||c.v==='+2'?'captura':'carta');hands[seat].splice(m.i,1);pile.push(c);color=c.c<4?c.c:(m.col>=0&&m.col<4?m.col:0);drawn=null;
+    if(['+2','+4','Ø','⇄'].includes(c.v))window.BZP.grito({'+2':'+2!','+4':'+4!','Ø':'BLOQUEOU!','⇄':'INVERTEU!'}[c.v],{tom:c.v==='+4'?'vermelho':['vermelho','azul','verde','ouro'][color]||'ouro',carta:{v:c.v,cor:['#d8392f','#2377c9','#2f9e44','#e0a400'][color]||'#222'}});
+    if(!hands[seat].length){over=true;turn=-1;sw.stop();render();return ses.relatar(seat)}
+    if(c.v==='⇄'&&N>2)dir=-dir;
+    const nxt=step(seat,(c.v==='Ø'||(c.v==='⇄'&&N===2)||c.v==='+2'||c.v==='+4')?2:1);
+    if(c.v==='+2')take(step(seat,1),2);
+    if(c.v==='+4')take(step(seat,1),4);
+    turn=m.nv!==undefined?m.nv:nxt;
+    render();
+  }
+  ses.aoFim=f=>{over=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p>${r.text||''}</p>`,false,700)};
+  ses.aoNovaRodada=()=>restart();
+  ses.ouvirTodos(applyOn);
+  if(ses.rq===0)ses.abrirRodada(0);
+  render();
+}
 function viracor(){
-  const quem=modeChips('viracor',['ze','1x1']),duo=quem==='1x1',who=names(quem);
+  const quem=modeChips('viracor',['ze','1x1','online']);if(quem==='online')return viracorOnline();
+  const duo=quem==='1x1',who=names(quem);
   const level=get('viracor-nivel','medio'),rk='viracor-tempo'+(level==='medio'?'':'-'+level);
   levelChips('viracor',level);
   // no 1x1 a mão mostrada é a de quem está com o celular
@@ -176,8 +252,87 @@ function handWinner(r,mano,gaucho){
   return r[0]!=='e'?r[0]:gaucho?mano:-1;
 }
 R.truco={TR,envido,flor,hasFlor,handWinner};
+/* truco online (2 pessoas, paulista, até 12): sem mão de onze nem mão de ferro; cada aparelho refaz a mão lance a lance */
+function trucoOnline(){
+  const O=window.BZOnline,ses=entrarOnline('truco','ze');if(!ses)return;
+  const V=TR.paulista,who=ses.nomes,T=V.target;
+  const score=[0,0];let mano=0,handNo=0,H=[[],[]],vira=null,table=[null,null],tricks=[],level=0,holder=null,pending=null,turn=-1,playTurn=-1,locked=false,over=false,round=0,msg='';
+  const q=[];
+  setPanel(()=>[['Tempo',sw.text],[ses.eu===0?'Você':who[0].slice(0,8),score[0]+'/'+T],[ses.eu===1?'Você':who[1].slice(0,8),score[1]+'/'+T],['Vale',V.values[level],1]]);
+  const head=el('span','tag'),oppRow=el('div','row zecards'),felt=el('div','mesa'),mid=el('div','row',felt),marks=el('span','tag',felt),act=el('div','chips'),mine=el('div','hand');
+  const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=()=>{sw.start();fn()}};
+  const canRaise=p=>level<V.values.length-1&&holder!==1-p;
+  function render(){
+    const my=ses.eu,opp=1-my,actor=!over&&!locked&&!ses.pendente&&turn===my;
+    head.textContent=vira?`Vale ${V.values[level]} · Mão: ${who[mano]}`:'Preparando a mesa…';
+    oppRow.innerHTML='';H[opp].forEach(()=>back(oppRow));
+    mid.innerHTML='';
+    if(vira){const w=el('span','tag',mid);w.textContent='Vira';face(vira,'span',mid)}
+    for(const p of [opp,my]){if(table[p])face(table[p],'span',mid,'play');else el('span','crd slot',mid)}
+    marks.textContent='Vazas: '+(tricks.length?tricks.map(t=>t==='e'?'empate':(t===my?'você':who[t])).join(' · '):'—');
+    mine.innerHTML='';
+    H[my].forEach((c,i)=>{const can=actor&&!pending&&playTurn===my;face(c,'button',mine,can?'fits':'').onclick=()=>can&&(sw.start(),playCard(i))});
+    act.innerHTML='';
+    if(actor){
+      if(pending){button('Aceitar',()=>send({a:1,nv:playTurn}));button('Correr',run);
+        if(pending.level<V.values.length-1)button(V.calls[pending.level+1]+'!',()=>send({t:1,nv:1-my}))}
+      else{if(canRaise(my))button(V.calls[level+1]+'!',()=>send({t:1,nv:opp}));if(level>0||tricks.length)button('Correr',run)}
+    }
+    if(!over&&!locked){if(msg)info(msg);else if(turn>=0)vezOn(ses,turn,pending?`${V.calls[pending.level].toUpperCase()}!`:'')}
+    hud();
+  }
+  const send=m=>{if(!ses.pendente)ses.enviar(m)};
+  // o que acontece depois da mão: pontos, e quem começa a próxima (ou o fim da partida)
+  const afterHand=(w,v)=>{const s=score.slice();if(w!==null&&w>=0)s[w]+=v;return w!==null&&w>=0&&s[w]>=T?{z:1}:{nv:1-mano}};
+  function run(){const my=ses.eu;send({c:1,...afterHand(1-my,V.values[level])})}
+  function playCard(i){
+    const my=ses.eu,c=H[my][i];
+    if(table[1-my]===null)return send({i,nv:1-my});
+    // table[my] ainda está vazio aqui: usa a carta que vai ser jogada
+    const A=V.power(my===0?c:table[0],vira),B=V.power(my===1?c:table[1],vira),tt=A>B?0:B>A?1:'e',w2=handWinner(tricks.concat([tt]),mano,false);
+    if(w2===null)return send({i,nv:tt==='e'?mano:tt});
+    send({i,...afterHand(w2<0?null:w2,V.values[level])});
+  }
+  function deal(){
+    handNo++;const d=O.semeado((ses.semente+handNo*7919+round*104729)>>>0,()=>shuffle(V.deck()));
+    H=[d.slice(0,3),d.slice(3,6)];vira=d[6];table=[null,null];tricks=[];level=0;holder=null;pending=null;msg='';turn=playTurn=mano;
+  }
+  function endHand(w,v,text,m){
+    locked=true;pending=null;
+    if(w!==null&&w>=0){score[w]+=v;FX.play(w===ses.eu?'certo':'erro')}
+    msg=text+(w!==null&&w>=0?` ${who[w]} +${v}.`:'');render();info(msg);
+    if(w!==null&&w>=0&&score[w]>=T){over=true;sw.stop();hud();return ses.relatar(w)}
+    later(()=>{locked=false;mano=1-mano;deal();render();pump()},1200);
+  }
+  function apply(l){
+    const m=l.m,seat=l.s;
+    if(m.r!==undefined){round=m.r;score[0]=score[1]=0;handNo=0;mano=m.nv;over=false;locked=false;deal();return render()}
+    if(m.o||over||!vira)return;
+    if(m.t){if(pending&&pending.by===seat)return;
+      if(pending){level=pending.level;holder=seat}
+      pending={by:seat,level:level+1};FX.play('grito');window.BZP.grito(V.calls[level+1].toUpperCase()+'!',{tom:'vermelho',sub:who[seat]});turn=m.nv;msg='';return render()}
+    if(m.a){if(!pending)return;level=pending.level;holder=seat;pending=null;msg=`${who[seat]} aceitou: vale ${V.values[level]}`;turn=m.nv;return render()}
+    if(m.c){const w=1-seat,v=V.values[level];return endHand(w,v,`${who[seat]} correu.`,m)}
+    const c=H[seat]&&H[seat][m.i];if(!c||pending||playTurn!==seat)return;
+    FX.play('carta');H[seat].splice(m.i,1);table[seat]=c;msg='';
+    if(table[1-seat]===null){playTurn=turn=1-seat;return render()}
+    const a=V.power(table[0],vira),b=V.power(table[1],vira),t=a>b?0:b>a?1:'e';tricks.push(t);
+    const w=handWinner(tricks,mano,false);
+    if(w===null){render();locked=true;info(t==='e'?'Vaza empatada':`${who[t]} levou a vaza`);
+      later(()=>{locked=false;table=[null,null];playTurn=turn=m.nv;render();pump()},1100);return}
+    render();
+    endHand(w<0?null:w,V.values[level],w<0?'Três empates: ninguém leva.':`${who[w]} levou a mão.`,m);
+  }
+  function pump(){while(q.length&&!locked)apply(q.shift())}
+  ses.ouvirTodos(l=>{q.push(l);pump()});
+  ses.aoFim=f=>{over=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,`<p><b>${score[0]}</b> a <b>${score[1]}</b></p>${r.text?`<p>${r.text}</p>`:''}`,false,1200)};
+  ses.aoNovaRodada=()=>restart();
+  if(ses.rq===0)ses.abrirRodada(0);
+  render();
+}
 function truco(){
-  const quem=modeChips('truco',['ze','1x1']),duo=quem==='1x1';
+  const quem=modeChips('truco',['ze','1x1','online']);if(quem==='online')return trucoOnline();
+  const duo=quem==='1x1';
   const kind=get('truco-tipo','paulista'),V=TR[kind],G=kind==='gaucho',flag=get('truco-flor',true),useFlor=G&&flag;
   const skill=get('truco-nivel','medio'),rk='truco-tempo-'+kind+(skill==='medio'?'':'-'+skill);let best=get(rk,0);
   levelChips('truco',skill);
@@ -367,10 +522,13 @@ const PAC={
   toFound(c,pile){const t=pile[pile.length-1];return t?t.s===c.s&&c.n===t.n+1:c.n===0}};
 R.paciencia=PAC;
 function paciencia(){
-  const level=get('paciencia-nivel','facil'),n=level==='facil'?1:3,rk='paciencia-tempo-'+level;let best=get(rk,0),passes=level==='dificil'?2:Infinity;
-  chips([['facil','Fácil'],['medio','Médio'],['dificil','Difícil']],level,v=>{put('paciencia-nivel',v);restart()});
-  let st=PAC.deal(),sel=null,moves=0,over=false;const history=[];
-  setPanel(()=>[['Tempo',sw.text],['Jogadas',moves],['Na base',st.found.flat().length+'/52'],['Recorde',best?clock(best):'—',1]]);
+  const quem=modeChips('paciencia',['solo','online']),on=quem==='online',O=window.BZOnline;
+  let ses=null;if(on){ses=entrarOnline('paciencia','solo');if(!ses)return}
+  const level=on?'facil':get('paciencia-nivel','facil'),n=level==='facil'?1:3,rk='paciencia-tempo-'+level;let best=get(rk,0),passes=level==='dificil'?2:Infinity;
+  if(!on)chips([['facil','Fácil'],['medio','Médio'],['dificil','Difícil']],level,v=>{put('paciencia-nivel',v);restart()});
+  // online: o mesmo baralho para todos, cada um no seu tabuleiro; vence quem sobe as 52 cartas primeiro
+  let st=on?O.semeado(ses.semente,()=>PAC.deal()):PAC.deal(),sel=null,moves=0,over=false;const history=[];
+  setPanel(()=>[['Tempo',sw.text],['Jogadas',moves],['Na base',st.found.flat().length+'/52'],on?['Online',ses.max+' jogando',1]:['Recorde',best?clock(best):'—',1]]);
   const board=el('div','sol'),act=el('div','chips');
   const button=(label,fn,off)=>{const b=el('button','',act);b.textContent=label;b.disabled=!!off;b.onclick=fn};
   let W=330,H=380;
@@ -394,8 +552,9 @@ function paciencia(){
         put_(e,X(i),y);if(c.up)e.onclick=()=>tap('tab',i,j);y+=c.up?uy:dy});
     });
     act.innerHTML='';
-    button('↶ Desfazer',undo,!history.length||over);
+    if(!on)button('↶ Desfazer',undo,!history.length||over);
     button('Subir cartas',auto,over);
+    if(on)ses.progresso(st.found.flat().length*100/52);
     hud();
   }
   const save=()=>{history.push(JSON.stringify(st));if(history.length>200)history.shift();moves++;sw.start()};
@@ -428,9 +587,10 @@ function paciencia(){
     if(did){FX.play('certo');history.push(before);moves++;sw.start();sel=null;render();check()}else info('Nenhuma carta pode subir agora');
   }
   function undo(){if(over||!history.length)return;st=JSON.parse(history.pop());sel=null;moves++;render()}
-  function check(){if(st.found.flat().length===52){over=true;sw.stop();const record=!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}render();
+  function check(){if(on&&st.found.flat().length===52){over=true;sw.stop();render();return ses.relatar(ses.eu)}
+    if(!on&&st.found.flat().length===52){over=true;sw.stop();const record=!FX.used&&(!best||sw.ms<best);if(record){best=sw.ms;put(rk,best)}render();
     done('win','Paciência completa!','<p>As 52 cartas estão na base.</p><p>O recorde é o menor tempo neste modo.</p>',record)}}
-  hint(()=>{if(over)return false;
+  if(!on)hint(()=>{if(over)return false;
     const froms=[];if(st.waste.length)froms.push({k:'waste',i:0,j:st.waste.length-1});
     st.tab.forEach((p,i)=>{const j=p.findIndex(c=>c.up);if(j>=0){froms.push({k:'tab',i,j});if(j<p.length-1)froms.push({k:'tab',i,j:p.length-1})}});
     let found=null;
@@ -446,7 +606,12 @@ function paciencia(){
     info(`Leve a carta marcada ${found.k==='found'?'para a base':top?`para cima do ${top.r} de ${NAME[top.s]}`:'para a coluna vazia'}`);
     return FX.mark(board.querySelector('.sel'))});
   fit(board,(w,h)=>{W=w;H=h;render()});
-  info('Toque na carta e depois no destino');render();
+  if(on){
+    stage.insertBefore(corridaBarra(ses),stage.firstChild);
+    ses.aoFim=f=>{over=true;sw.stop();const r=O.descreverFim(f);done(r.kind,r.title,r.text?`<p>${r.text}</p>`:'',false,700)};
+    ses.aoNovaRodada=()=>restart();
+  }
+  info(on?'Corrida: suba as 52 cartas antes dos outros':'Toque na carta e depois no destino');render();
 }
 
 const ico=p=>`<svg viewBox="0 0 56 56" aria-hidden="true">${p}</svg>`;

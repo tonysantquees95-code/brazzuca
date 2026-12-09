@@ -81,6 +81,18 @@ body .optwrap .optbar[hidden]{display:none}
 body #arcInfo.vez,body #jongVez.vez{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;padding:8px 16px;border-radius:16px;font-size:18px;font-weight:900;letter-spacing:.6px;color:#fff;border:3px solid #fff;box-shadow:0 4px 0 #0008;text-shadow:0 2px 0 #0006;width:100%;max-width:520px;align-self:center;text-align:center;line-height:1.15}
 body .vez.v0{background:linear-gradient(#34a2ee,#1769ad)}
 body .vez.v1{background:linear-gradient(#f57c3f,#b84813)}
+body .vez.v2{background:linear-gradient(#3fbf78,#14774a)}
+body .vez.v3{background:linear-gradient(#a56cf0,#5e2fb0)}
+.corrida{display:flex;flex-direction:column;gap:4px;width:100%;max-width:520px;align-self:center;padding:6px 8px;border-radius:12px;background:#0006;border:1px solid #ffffff2e}
+.corrida .cr{display:grid;grid-template-columns:minmax(52px,26%) 1fr 38px;align-items:center;gap:8px;font-size:12px;font-weight:800}
+.corrida .cr b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.corrida .cr span{height:9px;border-radius:99px;background:#ffffff22;overflow:hidden}
+.corrida .cr i{display:block;height:100%;border-radius:99px;transition:width .4s;background:#3aa0ff}
+.corrida .cr.s1 i{background:#ff7a45}.corrida .cr.s2 i{background:#3fbf78}.corrida .cr.s3 i{background:#a56cf0}
+.corrida .cr em{font-style:normal;text-align:right;opacity:.85}
+.corrida .cr.fora{opacity:.5}
+.cell.p3,.card.found.p3{outline:3px solid #3fbf78}
+.cell.p4,.card.found.p4{outline:3px solid #a56cf0}
 body .vez i{flex:none;width:28px;height:28px;border-radius:50%;background:#fff;color:#14100a;font-style:normal;display:grid;place-items:center;font-size:16px;text-shadow:none}
 body .vez small{flex-basis:100%;font-size:12.5px;font-weight:700;letter-spacing:0;opacity:.96}
 body #jongVez[hidden]{display:none}
