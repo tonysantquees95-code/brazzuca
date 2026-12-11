@@ -25,7 +25,8 @@ const COMO=[
  ['Na sua vez','1) Toque numa sala do tabuleiro para ir até lá. 2) Faça um palpite: escolha um suspeito e um objeto (a sala é onde você está). 3) Passe a vez.'],
  ['Os palpites','Quem tiver uma das três cartas do palpite mostra UMA só, escondida, para quem perguntou. Os outros só ficam sabendo que alguém mostrou.'],
  ['O caderno','Anote no caderno o que você descobre. Suas cartas e as que mostraram para você já aparecem marcadas.'],
- ['Acusar','Quando tiver certeza, toque em Acusar e diga suspeito, objeto e sala. Acertou, ganhou! Errou, está fora da investigação, mas continua mostrando cartas.']
+ ['Acusar','Quando tiver certeza, toque em Acusar e diga suspeito, objeto e sala. Acertou, ganhou! Errou, está fora da investigação, mas continua mostrando cartas.'],
+ ['Jogando solo','Sem ninguém por perto? Escolha 2 ou 3 adversários do computador: Seu Zé é distraído, Dona Rosa é esperta e Seu Joaquim não perdoa. Eles jogam sozinhos na vez deles; o que aconteceu aparece logo abaixo do aviso e no Diário. Se você errar a acusação, a partida acaba.']
 ];
 
 // ---------------------------------------------------------------- estilo
@@ -122,6 +123,12 @@ const css=el('style');css.textContent=`
 #mi .mi-opcoes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:4px}
 #mi .mi-op{position:relative;display:flex;align-items:center;gap:8px;min-height:50px;padding:6px 10px;border-radius:14px;background:#0005;border:2px solid #ffffff3a;font-weight:800;font-size:13.5px;text-align:left}
 #mi .mi-op .mi-ico{font-size:22px;flex:none}
+#mi .mi-op span{display:flex;flex-direction:column;min-width:0}
+#mi .mi-op small{font-weight:600;color:#e8d3ae;font-size:11.5px}
+#mi .mi-resumo{margin:0 10px;display:flex;flex-direction:column;gap:2px;flex:none;font-size:11.5px;line-height:1.25;color:#e8d3ae;max-height:58px;overflow:hidden}
+#mi .mi-resumo[hidden]{display:none}
+#mi .mi-resumo p{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mi .mi-resumo p.priv{color:#9fd0ff;font-weight:800}
 #mi .mi-op[aria-pressed=true]{border-color:var(--accent,#ffd24a);background:#ffd24a2e;box-shadow:0 0 14px #ffd24a66}
 #mi .mi-op[aria-pressed=true]:after{content:"✓";position:absolute;top:-8px;right:-6px;width:22px;height:22px;border-radius:50%;background:var(--accent,#ffd24a);color:#2a1800;display:flex;align-items:center;justify-content:center;font-size:13px}
 #mi .mi-fim{text-align:center}
@@ -229,12 +236,13 @@ function telaEntrada(){
   const cod=el('input',{id:'miCod',className:'mi-cod',maxLength:5,placeholder:'CÓDIGO',autocomplete:'off',autocapitalize:'characters'});
   nome.setAttribute('aria-label','Seu nome na mesa');cod.setAttribute('aria-label','Código da sala');
   const msg=el('div',{className:'mi-msg'});msg.setAttribute('aria-live','polite');
-  const trava=(b,f)=>async()=>{
+  const msgS=el('div',{className:'mi-msg'});msgS.setAttribute('aria-live','polite');
+  const trava=(b,f,m=msg)=>async()=>{
     const n=nome.value.trim();
-    if(!n){msg.textContent='Digite seu nome primeiro.';nome.focus();return}
-    gravar('bz-mist-nome',n);msg.textContent='';b.disabled=true;
+    if(!n){m.textContent='Digite seu nome primeiro.';nome.focus();return}
+    gravar('bz-mist-nome',n);msg.textContent='';msgS.textContent='';b.disabled=true;
     const antes=b.textContent;b.textContent='Aguarde…';
-    await f(n,msg);b.disabled=false;b.textContent=antes;
+    await f(n,m);b.disabled=false;b.textContent=antes;
   };
   const criar=btn('Criar sala','mi-bt ouro');
   criar.onclick=trava(criar,async(n,m)=>{const r=await api('/misterio/criar',{nome:n});if(r.ok)entrouNaSala(r.d);else m.textContent=r.d.error||'Não deu para criar a sala.'});
@@ -253,10 +261,33 @@ function telaEntrada(){
     el('h2',{textContent:'Já tem um código?'}),
     el('p',{textContent:'Peça o código de 5 letras para quem criou a sala.'}),
     el('label',{textContent:'CÓDIGO DA SALA',htmlFor:'miCod'}),cod,entrar,msg]);
+  // jogar solo: o computador faz os outros detetives
+  const escolhidos=new Set(lerAdv());
+  const ops=ADV.map(([id,n,nv,ico])=>{
+    const b=el('button',{type:'button',className:'mi-op'},[el('span',{className:'mi-ico',textContent:ico}),el('span',{},[el('b',{textContent:n}),el('small',{textContent:nv})])]);
+    const pinta=()=>b.setAttribute('aria-pressed',escolhidos.has(id));
+    b.onclick=()=>{escolhidos.has(id)?escolhidos.delete(id):escolhidos.add(id);pinta()};pinta();return b});
+  const solo=btn('Jogar solo','mi-bt ouro');
+  solo.onclick=trava(solo,async(n,m)=>{
+    if(escolhidos.size<2){m.textContent='Escolha pelo menos 2 adversários.';return}
+    await criarSolo(n,ADV.map(a=>a[0]).filter(i=>escolhidos.has(i)),m);
+  },msgS);
+  const cs=el('div',{className:'mi-cartao'},[
+    el('h2',{textContent:'Jogar solo'}),
+    el('p',{textContent:'Sem ninguém por perto? Escolha 2 ou 3 adversários do computador e comece agora, no seu tempo.'}),
+    el('div',{className:'mi-opcoes'},ops),solo,msgS]);
   const c3=btn('Como jogar','mi-bt sec',comoJogar);
-  raiz.append(topo('Mistério no Boteco'),el('div',{className:'mi-corpo'},[c1,c2,c3]));
+  raiz.append(topo('Mistério no Boteco'),el('div',{className:'mi-corpo'},[c1,cs,c2,c3]));
 }
 
+const ADV=[['facil','Seu Zé','Fácil · distraído','🧔'],['medio','Dona Rosa','Médio · esperta','👩‍🦳'],['dificil','Seu Joaquim','Difícil · não perdoa','👴']];
+function lerAdv(){try{const o=JSON.parse(ler('bz-mist-solo'));if(Array.isArray(o)&&o.length>=2&&o.every(i=>ADV.some(a=>a[0]===i)))return o}catch(e){}return['facil','medio']}
+async function criarSolo(n,adv,m){
+  const r=await api('/misterio/criar',{nome:n,adversarios:adv});
+  if(r.ok){gravar('bz-mist-solo',JSON.stringify(adv));entrouNaSala(r.d);return true}
+  if(m)m.textContent=r.d.error||'Não deu para começar a partida.';else toast(r.d.error||'Não deu para começar a partida.');
+  return false;
+}
 function pessoa(j,eu){
   return el('div',{className:'mi-pessoa'},[
     el('span',{className:'mi-peao',textContent:ICO_S[j.peca],style:'background:'+COR[j.peca]}),
@@ -288,20 +319,23 @@ function telaSala(){
 function telaJogo(){
   const primeira=!raiz.querySelector('.mi-nav');
   if(primeira){limpar();raiz.append(topo('Boteco · '+S.codigo));
-    raiz.append(el('div',{className:'mi-chips',id:'miChips'}),el('div',{className:'mi-aviso',id:'miAviso'}),el('div',{className:'mi-meio',id:'miMeio',style:'flex:1;min-height:0;display:flex;flex-direction:column'}),el('div',{id:'miAcoes'}),
+    raiz.append(el('div',{className:'mi-chips',id:'miChips'}),el('div',{className:'mi-aviso',id:'miAviso'}),el('div',{className:'mi-resumo',id:'miResumo'}),el('div',{className:'mi-meio',id:'miMeio',style:'flex:1;min-height:0;display:flex;flex-direction:column'}),el('div',{id:'miAcoes'}),
       el('nav',{className:'mi-nav',id:'miNav'},[['mesa','🎲','Mesa'],['cartas','🃏','Cartas'],['caderno','📝','Caderno'],['diario','📜','Diário']].map(([id,i,t])=>{
         const b=el('button',{type:'button'},[el('span',{textContent:i}),document.createTextNode(t)]);b.dataset.aba=id;b.onclick=()=>{aba=id;escolhaSala=-1;desenhar()};return b})));
   }
   // chips dos jogadores
   const chips=raiz.querySelector('#miChips');
   chips.replaceChildren(...S.jogadores.map(j=>{
-    const c=el('div',{className:'mi-chip'+(S.fase==='jogo'&&j.i===S.vez?' vez':'')+(j.fora?' fora':'')+(j.i===S.eu?' eu':'')},[el('span',{className:'mi-peao',textContent:ICO_S[j.peca],style:'background:'+COR[j.peca]}),el('b',{textContent:j.nome})]);
+    const c=el('div',{className:'mi-chip'+(S.fase==='jogo'&&j.i===S.vez?' vez':'')+(j.fora?' fora':'')+(j.i===S.eu?' eu':'')},[el('span',{className:'mi-peao',textContent:ICO_S[j.peca],style:'background:'+COR[j.peca]}),el('b',{textContent:j.nome+(j.bot?' 💻':'')})]);
     c.title=`${SUSP[j.peca]} · ${j.cartas} cartas`;return c}));
   // aviso
   const av=raiz.querySelector('#miAviso'),minha=S.fase==='jogo'&&S.vez===S.eu;
   av.className='mi-aviso'+(minha?' sua':'');
   const eu=S.jogadores[S.eu];
   av.textContent=S.fase==='fim'?'Fim de jogo!':minha?(eu.fora?'':!S.moveu&&!S.palpitou?'É a sua vez! Toque numa sala para ir até lá.':S.palpitou?'Palpite feito. Acuse ou passe a vez.':'Agora faça um palpite, acuse ou passe a vez.'):`Vez de ${S.jogadores[S.vez].nome}…`;
+  const res=raiz.querySelector('#miResumo');
+  res.hidden=!S.solo;
+  if(S.solo)res.replaceChildren(...S.log.slice(-3).map(l=>el('p',{className:l.carta!==undefined?'priv':'',textContent:l.t})));
   for(const b of raiz.querySelectorAll('#miNav button'))b.setAttribute('aria-pressed',b.dataset.aba===aba);
   const meio=raiz.querySelector('#miMeio');
   if(aba==='mesa'){
@@ -472,10 +506,17 @@ function telaFim(){
   if(fimMostrado)return;fimMostrado=true;
   const venci=S.vencedor===S.eu,v=S.vencedor!==null&&S.jogadores[S.vencedor];
   const sol=S.solucao||[];
-  const f=folha(S.resolvido?(venci?'Você resolveu o mistério!':`${v.nome} resolveu o mistério`):v?(venci?'Você ganhou ficando na mesa!':`${v.nome} ganhou ficando na mesa`):'Mistério sem solução',
-    S.resolvido&&venci?'Parabéns, detetive! Foi isso que aconteceu:':S.resolvido?'Foi isso que aconteceu:':'Todo mundo errou a acusação. Era isso que estava no envelope:',
+  const titulo=S.solo&&!v?'Você saiu da investigação':S.resolvido?(venci?'Você resolveu o mistério!':`${v.nome} resolveu o mistério`):v?(venci?'Você ganhou ficando na mesa!':`${v.nome} ganhou ficando na mesa`):'Mistério sem solução';
+  const sub=S.solo&&!v?'O mistério ficou sem solução desta vez. Era isso que estava no envelope:':S.resolvido&&venci?'Parabéns, detetive! Foi isso que aconteceu:':S.resolvido?'Foi isso que aconteceu:':'Todo mundo errou a acusação. Era isso que estava no envelope:';
+  const outra=async()=>{
+    const adv=lerAdv(),n=meuNome();
+    fecharFolha();await api(`/misterio/sala/${ses.codigo}/sair`,{});
+    ses=null;S=null;salvarSes();vezAntes=-1;plano=null;palco=null;cad={};aba='mesa';fimMostrado=false;
+    if(!(await criarSolo(n,adv)))desenhar();
+  };
+  const f=folha(titulo,sub,
     [el('div',{className:'mi-fim'},[el('div',{className:'mi-cartas'},sol.map(cartaEl))])],
-    [btn('Ver a mesa','mi-bt sec',fecharFolha),btn('Sair da sala','mi-bt ouro',()=>jogada('sair'))]);
+    [btn('Ver a mesa','mi-bt sec',fecharFolha),...(S.solo?[btn('Jogar de novo','mi-bt ouro',outra),btn('Voltar ao menu','mi-bt sec',()=>jogada('sair'))]:[btn('Sair da sala','mi-bt ouro',()=>jogada('sair'))])]);
   f.querySelector('div').classList.add('mi-fim');
   try{window.BZFX&&window.BZFX.play(venci?'win':'lose')}catch(e){}
 }
