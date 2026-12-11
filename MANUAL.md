@@ -1,6 +1,6 @@
 # Brazzuca — manual
 
-13 jogos de mesa (Duelo Jong, Dominó, Damas, Jogo da Velha, Forca, Memória, Caça-palavras, Vira Cor, Truco, Paciência, Xadrez, Sudoku, Encaixa Números) em Android e web.
+14 jogos de mesa (Duelo Jong, Dominó, Damas, Jogo da Velha, Forca, Memória, Caça-palavras, Vira Cor, Truco, Paciência, Xadrez, Sudoku, Encaixa Números e Mistério no Boteco) em Android e web.
 
 ## Onde fica cada coisa
 - `web/`: o app inteiro (HTML, CSS e JavaScript puros, sem etapa de montagem). O APK usa estes mesmos arquivos.
@@ -26,6 +26,7 @@ Reverta o commit em `main`; sai uma versão nova, com número maior, que instala
 ## Movimentações importantes
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-11 | Lote 1 da auditoria: nome do 1x1 (e apelido do online) escapado antes de qualquer innerHTML (`escHtml` em `tiles`/resultado, que só reabre `<p>`/`<b>`); atualizador só aceita `github.com/tonysantquees95-code/brazzuca/releases/download/.../Brazzuca.apk` com SHA-256 obrigatório, teto de 512 MB e rehash antes de instalar; regra anti-`assembleDebug` no teste de segurança (o APK já era `assembleRelease`) | `web/index.html`, `android/.../MainActivity.java`, `teste/seguranca-repo.test.mjs`, `teste/seguranca.permitidos.json` |
 | 2026-12-11 | Mistério no Boteco ganhou o modo solo: o menu do jogo tem o cartão "Jogar solo" (2 ou 3 adversários do computador: Seu Zé fácil, Dona Rosa médio, Seu Joaquim difícil). A partida nasce já começada no servidor e os computadores jogam logo depois de cada jogada da pessoa; errar a acusação encerra a partida; "Jogar de novo" repete a escolha. Sob o aviso há um resumo das últimas jogadas | `web/misterio.js`, `vetorial-servidor/servidor/src/misterio/jogo.js` |
 | 2026-12-09 | Online em todos os jogos: Dominó (2 ou 4 em duplas), Memória, Vira Cor (2 a 4), Truco paulista (2, sem mão de onze e sem envido/flor), Jong (2), Sudoku, Encaixa Números e Caça-palavras (todos na mesma grade, 2 a 4), Forca e Paciência (corrida, 2 a 4). Chat escrito com filtro, bloquear e denunciar dentro da mesa. As cartas e peças vêm da semente da mesa (`BZOnline.semeado`): cada celular refaz a partida lance a lance. Ajudas comuns em `index.html`: `entrarOnline`, `vezOn`, `corridaBarra` (exportadas em `BZG`) | `web/online.js`, `index.html`, `cartas.js`, `numeros.js`, `mesa.js` |
 | 2026-12-09 | Modo online em dupla para Velha, Damas e Xadrez: apelido próprio do Brazzuca, amigos (pedido, aceitar, remover), convite só entre amigos ou por código de 5 letras, partida em dois celulares, frases prontas, desistir, revanche (troca quem começa) e placar da mesa. Botão "Online" na barra de modos de cada jogo; sair da mesa no meio vale derrota e pergunta antes | web/online.js, index.html, xadrez.js, perfil.js, conta.js |

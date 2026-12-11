@@ -3,72 +3,72 @@
   "regra": "html",
   "arquivo": "web/index.html",
   "trecho": "innerHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Tabuleiro e desenho dos jogos com textos fixos e números da partida. Nome digitado no 1x1 e apelido do online nunca entram crus em HTML: vão por textContent ou escapados com escHtml (tiles e texto do resultado, que só reabre as tags <p> e <b> dos próprios jogos). A conta usa só textContent, em conta.js."
  },
  {
   "regra": "html",
   "arquivo": "web/index.html",
   "trecho": "insertAdjacentHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Tabuleiro e desenho dos jogos com textos fixos e números da partida. Nome digitado no 1x1 e apelido do online nunca entram crus em HTML: vão por textContent ou escapados com escHtml (tiles e texto do resultado, que só reabre as tags <p> e <b> dos próprios jogos). A conta usa só textContent, em conta.js."
  },
  {
   "regra": "html",
   "arquivo": "web/index.html",
   "trecho": "outerHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Tabuleiro e desenho dos jogos com textos fixos e números da partida. Nome digitado no 1x1 e apelido do online nunca entram crus em HTML: vão por textContent ou escapados com escHtml (tiles e texto do resultado, que só reabre as tags <p> e <b> dos próprios jogos). A conta usa só textContent, em conta.js."
  },
  {
   "regra": "html",
   "arquivo": "web/cartas.js",
   "trecho": "innerHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/cartas.js",
   "trecho": "insertAdjacentHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/fx.js",
   "trecho": "innerHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/fx.js",
   "trecho": "insertAdjacentHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/mesa.js",
   "trecho": "insertAdjacentHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/numeros.js",
   "trecho": "innerHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/numeros.js",
   "trecho": "insertAdjacentHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/xadrez.js",
   "trecho": "innerHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  },
  {
   "regra": "html",
   "arquivo": "web/xadrez.js",
   "trecho": "insertAdjacentHTML",
-  "motivo": "Os jogos montam o tabuleiro só com textos fixos e dados da própria partida; não existe campo digitado nem conteúdo do servidor nesses arquivos (a conta usa só textContent, em conta.js)."
+  "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
  }
 ]

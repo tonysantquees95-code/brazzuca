@@ -235,14 +235,16 @@ function stopwatch(visible){
   setInterval(()=>{const now=Date.now();if(on&&visible()&&$('modal').hidden&&$('end').hidden&&!document.hidden){ms+=now-last;show()}last=now},200);
   return{start(){if(!on){on=true;last=Date.now()}},stop(){on=false},reset(f){ms=0;on=false;show=f||show;show()},get ms(){return ms},get text(){return clock(ms)}};
 }
-const tiles=(box,list)=>{box.innerHTML=list.map(([l,v,gold])=>`<div class="stat${gold?' gold':''}"><small>${l}</small><b>${v}</b></div>`).join('')};
+const escHtml=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const tiles=(box,list)=>{box.innerHTML=list.map(([l,v,gold])=>`<div class="stat${gold?' gold':''}"><small>${escHtml(l)}</small><b>${escHtml(v)}</b></div>`).join('')};
 const st='stroke="#3a2413" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"';
 const ART={
  win:`<svg viewBox="0 0 170 132"><g stroke="#ffe98a" stroke-width="5" stroke-linecap="round" opacity=".8"><path d="M85 4v10M30 18l10 9M140 18l-10 9M12 62h14M144 62h14"/></g><path d="M55 40H36q0 30 28 34M115 40h19q0 30-28 34" fill="none" stroke="#f5a912" stroke-width="9"/><path d="M54 24h62v30q0 36-31 36T54 54z" fill="#ffc83d" ${st}/><path d="M75 88h20v18H75z" fill="#f5a912" ${st}/><path d="M58 106h54v18H58z" fill="#8d5119" ${st}/><path d="M85 36l6 13 14 2-10 10 2 14-12-7-12 7 2-14-10-10 14-2z" fill="#fff6c8"/><path d="M63 32v22q1 12 7 18" fill="none" stroke="#fff" stroke-width="5" opacity=".7" stroke-linecap="round"/></svg>`,
  lose:`<svg viewBox="0 0 170 132"><circle cx="85" cy="68" r="54" fill="#ff8a7a" ${st}/><path d="M59 52l14 8M111 52l-14 8" ${st}/><circle cx="66" cy="68" r="6" fill="#3a2413"/><circle cx="104" cy="68" r="6" fill="#3a2413"/><path d="M62 100q23-22 46 0" fill="none" ${st}/><path d="M112 76q12 18 0 24t0-24z" fill="#9fdcff" ${st}/></svg>`,
  draw:`<svg viewBox="0 0 170 132"><circle cx="62" cy="66" r="42" fill="#9fdcff" ${st}/><circle cx="108" cy="66" r="42" fill="#ffd76a" fill-opacity=".92" ${st}/><path d="M70 56h30M70 76h30" fill="none" stroke="#3a2413" stroke-width="9" stroke-linecap="round"/></svg>`};
 function result({kind,title,text='',stats,record,again,menu}){
-  $('end').className=kind;$('endArt').innerHTML=ART[kind];$('endTitle').textContent=title;$('endText').innerHTML=text;$('endBadge').hidden=!record;
+  $('end').className=kind;$('endArt').innerHTML=ART[kind];$('endTitle').textContent=title;
+  $('endText').innerHTML=escHtml(text).replace(/&lt;(\/?)(p|b)&gt;/g,'<$1$2>');$('endBadge').hidden=!record;
   tiles($('endStats'),stats);
   const cores=['#ffc83d','#35d07f','#4fc3ff','#ff5a7a','#fff'];
   $('confetti').innerHTML=kind==='win'?Array.from({length:44},(_,i)=>`<i style="left:${Math.random()*100}%;background:${cores[i%5]};animation-duration:${2.2+Math.random()*2.2}s;animation-delay:${-Math.random()*4}s"></i>`).join(''):'';
@@ -251,7 +253,7 @@ function result({kind,title,text='',stats,record,again,menu}){
   $('endAgain').onclick=close(again);$('endMenu').onclick=close(menu);
   $('end').hidden=false;$('end').scrollTop=0;$('endAgain').focus({preventScroll:true});
 }
-window.BZUI={stopwatch,tiles,result,clock};
+window.BZUI={stopwatch,tiles,result,clock,escHtml};
 })();
 </script>
 <script>

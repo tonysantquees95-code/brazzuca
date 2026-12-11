@@ -36,12 +36,21 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** O Brazzuca é a versão web dentro de uma WebView; aqui ficam só as bordas da tela, o voltar e a atualização. */
 public class MainActivity extends Activity {
     private static final String DOMINIO = "appassets.androidplatform.net";
     private static final String INICIO = "https://" + DOMINIO + "/jogos/index.html";
     private static final String CANAL = "https://venus-servidor.tonysantquees95.workers.dev/atualizacao?app=brazzuca-android";
+    // Só o APK publicado neste repositório, sempre com SHA-256 e com teto de tamanho.
+    private static final Pattern URL_PERMITIDA = Pattern.compile(
+            "^https://github\\.com/tonysantquees95-code/brazzuca/releases/download/[^/\\s?#]+/Brazzuca\\.apk$",
+            Pattern.CASE_INSENSITIVE);
+    private static final Pattern SHA256 = Pattern.compile("^[0-9a-fA-F]{64}$");
+    private static final long TAMANHO_MAXIMO = 512L * 1024 * 1024;
+    private volatile String shaBaixado = "";
 
     private static final int PEDIR_FOTO = 7;
 
@@ -178,45 +187,70 @@ public class MainActivity extends Activity {
         return c;
     }
 
-    /** Pergunta ao servidor a versão mais nova; se houver, baixa o APK e confere o sha256. */
+    private static String sha256De(File arquivo) throws Exception {
+        MessageDigest resumo = MessageDigest.getInstance("SHA-256");
+        try (InputStream in = new java.io.FileInputStream(arquivo)) {
+            byte[] b = new byte[65536];
+            for (int n; (n = in.read(b)) > 0; ) resumo.update(b, 0, n);
+        }
+        StringBuilder obtido = new StringBuilder();
+        for (byte x : resumo.digest()) obtido.append(String.format("%02x", x));
+        return obtido.toString();
+    }
+
+    /** Pergunta ao servidor a versão mais nova; se houver, baixa o APK e confere o sha256 (obrigatório). */
     private void procurarEBaixar() {
         try {
             JSONObject nova;
             try (InputStream in = abrir(CANAL).getInputStream()) {
                 ByteArrayOutputStream tudo = new ByteArrayOutputStream();
                 byte[] b = new byte[4096];
-                for (int n; (n = in.read(b)) > 0; ) tudo.write(b, 0, n);
+                for (int n; (n = in.read(b)) > 0; ) {
+                    tudo.write(b, 0, n);
+                    if (tudo.size() > 65536) throw new IOException("resposta grande demais");
+                }
                 nova = new JSONObject(tudo.toString("UTF-8"));
             }
             if (nova.getInt("numero") <= Versao.numero(this)) {
                 avisar("atual", 0);
                 return;
             }
+            String endereco = nova.optString("url", "");
+            String esperado = nova.optString("sha256", "");
+            long tamanhoAnunciado = nova.optLong("tamanho", 0);
+            if (!URL_PERMITIDA.matcher(endereco).matches() || !SHA256.matcher(esperado).matches()
+                    || tamanhoAnunciado < 0 || tamanhoAnunciado > TAMANHO_MAXIMO) {
+                throw new IOException("atualização não permitida");
+            }
             File destino = apkBaixado();
             File pasta = destino.getParentFile();
             if (pasta != null && !pasta.exists() && !pasta.mkdirs()) throw new IOException("sem pasta");
-            MessageDigest resumo = MessageDigest.getInstance("SHA-256");
-            HttpURLConnection c = abrir(nova.getString("url"));
-            long total = nova.optLong("tamanho", c.getContentLength()), feito = 0;
+            HttpURLConnection c = abrir(endereco);
+            // o GitHub redireciona o download para o armazenamento dele; fora disso não segue
+            String host = c.getURL().getHost().toLowerCase(Locale.ROOT);
+            if (!host.equals("github.com") && !host.endsWith(".githubusercontent.com")) throw new IOException("endereço não permitido");
+            long total = tamanhoAnunciado > 0 ? tamanhoAnunciado : c.getContentLength(), feito = 0;
             int ultimo = -1;
             avisar("baixando", 0);
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(destino)) {
                 byte[] b = new byte[65536];
                 for (int n; (n = in.read(b)) > 0; ) {
-                    out.write(b, 0, n);
-                    resumo.update(b, 0, n);
                     feito += n;
+                    if (feito > TAMANHO_MAXIMO) {
+                        destino.delete();
+                        throw new IOException("arquivo grande demais");
+                    }
+                    out.write(b, 0, n);
                     int p = total > 0 ? (int) Math.min(99, feito * 100 / total) : 0;
                     if (p != ultimo) avisar("baixando", ultimo = p);
                 }
             }
-            String esperado = nova.optString("sha256", "");
-            StringBuilder obtido = new StringBuilder();
-            for (byte x : resumo.digest()) obtido.append(String.format("%02x", x));
-            if (!esperado.isEmpty() && !esperado.equalsIgnoreCase(obtido.toString())) {
+            // rehash do arquivo já gravado, antes de considerar a atualização pronta
+            if (!esperado.equalsIgnoreCase(sha256De(destino))) {
                 destino.delete();
                 throw new IOException("arquivo diferente");
             }
+            shaBaixado = esperado;
             avisar("pronto", 100);
         } catch (Exception falha) {
             avisar("erro", 0);
@@ -251,26 +285,35 @@ public class MainActivity extends Activity {
             new Thread(MainActivity.this::procurarEBaixar).start();
         }
 
-        /** Só instala o arquivo que o próprio app baixou; o Android ainda pede a confirmação e confere a assinatura. */
+        /** Só instala o arquivo que o próprio app baixou e reconferido (rehash); o Android ainda pede a confirmação e confere a assinatura. */
         @JavascriptInterface
         public void instalar() {
-            runOnUiThread(() -> {
+            new Thread(() -> {
                 File apk = apkBaixado();
-                if (!apk.exists()) {
+                try {
+                    if (!apk.exists() || !SHA256.matcher(shaBaixado).matches() || apk.length() > TAMANHO_MAXIMO
+                            || !shaBaixado.equalsIgnoreCase(sha256De(apk))) {
+                        apk.delete();
+                        avisar("erro", 0);
+                        return;
+                    }
+                } catch (Exception falha) {
                     avisar("erro", 0);
                     return;
                 }
-                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
-                    avisar("permissao", 0);
-                    abrirFora(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
-                    return;
-                }
-                Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", apk);
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(u, "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                abrirFora(i);
-            });
+                runOnUiThread(() -> {
+                    if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                        avisar("permissao", 0);
+                        abrirFora(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+                        return;
+                    }
+                    Uri u = FileProvider.getUriForFile(MainActivity.this, getPackageName() + ".arquivos", apk);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(u, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    abrirFora(i);
+                });
+            }).start();
         }
     }
 }
