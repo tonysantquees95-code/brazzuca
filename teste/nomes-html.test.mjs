@@ -9,6 +9,6 @@ const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8")
 test("escHtml escapa <, > e & e é usado em tiles e no resultado", () => {
   assert.match(html, /const escHtml=s=>String\(s\)\.replace\(\/&\/g,'&amp;'\)\.replace\(\/<\/g,'&lt;'\)\.replace\(\/>\/g,'&gt;'\)/);
   assert.match(html, /<small>\$\{escHtml\(l\)\}<\/small><b>\$\{escHtml\(v\)\}<\/b>/);
-  assert.match(html, /\$\('endText'\)\.innerHTML=escHtml\(text\)\.replace\(\/&lt;\(\\\\\/\?\)\(p\|b\)&gt;\/g,'<\$1\$2>'\)/);
+  assert.match(html, /\$\('endText'\)\.innerHTML=escHtml\(text\)\.replace\(\/&lt;\(\\\/\?\)\(p\|b\)&gt;\/g,'<\$1\$2>'\)/);
   assert.ok(!html.includes("$('endText').innerHTML=text"), "resultado não pode receber o texto cru");
 });
