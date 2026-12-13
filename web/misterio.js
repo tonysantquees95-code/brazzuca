@@ -71,6 +71,7 @@ const css=el('style');css.textContent=`
 #mi .mi-aviso.sua{background:linear-gradient(#ffe38a,#f0a818);color:#4a2a00;border-color:#fff;animation:mipulsa 1.4s ease-in-out infinite}
 @keyframes mipulsa{50%{box-shadow:0 0 18px var(--accent,#ffd24a)}}
 #mi .mi-palco{flex:1;min-height:200px;position:relative;overflow:hidden;perspective:900px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+#mi .mi-palco.maquete{perspective:none;min-height:240px}
 #mi .mi-plano{position:absolute;left:50%;top:50%;width:330px;height:330px;margin:-165px 0 0 -165px;transform-style:preserve-3d;transform:scale(var(--zm,1)) rotateX(var(--rx,55deg)) rotateZ(var(--rz,30deg));transition:transform .08s linear}
 #mi .mi-laje{position:absolute;inset:-14px;border-radius:22px;background:linear-gradient(135deg,#6b4423,#3c2412);transform:translateZ(-8px);box-shadow:0 0 0 4px #2a1809,0 30px 40px #000a;border:3px solid #a8713f}
 #mi .mi-grade{position:absolute;inset:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px;transform-style:preserve-3d}
@@ -149,9 +150,10 @@ let S=null;                 // o que o servidor mandou (a mesa vista por mim)
 let ses=null;               // {codigo, token}
 let aba='mesa';             // mesa | cartas | caderno | diario
 let timer=0,aberto=false,ocupado=false,vezAntes=-1;
-const cam={rx:55,rz:30,zm:1};
+const CAM0={rx:50,rz:24,zm:1},cam={...CAM0};
 let cad={};                 // caderno: carta -> 0 vazio, 1 inocente, 2 suspeito
-let palco=null,plano=null;  // o tabuleiro 3D (criado uma vez por partida)
+let palco=null,plano=null,mq=null;  // o tabuleiro 3D (criado uma vez por partida); mq = maquete em WebGL
+let semMaquete=false;       // a maquete falhou neste aparelho: fica o tabuleiro simples
 let escolhaSala=-1,fimMostrado=false;
 
 const lerSes=()=>{try{const o=JSON.parse(ler('bz-mist-sala'));return o&&o.codigo&&o.token?o:null}catch(e){return null}};
@@ -202,11 +204,11 @@ async function jogada(acao,corpo,depois){
   else toast(r.d.error||'Não deu certo. Tente de novo.');
 }
 function esquecer(msg){
-  ses=null;S=null;salvarSes();vezAntes=-1;plano=null;palco=null;cad={};aba='mesa';fimMostrado=false;
+  ses=null;S=null;salvarSes();vezAntes=-1;soltarPalco();cad={};aba='mesa';fimMostrado=false;
   desenhar();if(msg)setTimeout(()=>toast(msg),50);
 }
 function entrouNaSala(d){
-  ses={codigo:d.codigo,token:d.token};salvarSes();S=null;plano=null;fimMostrado=false;
+  ses={codigo:d.codigo,token:d.token};salvarSes();S=null;soltarPalco();fimMostrado=false;
   try{cad=JSON.parse(ler('bz-mist-cad-'+d.codigo))||{}}catch(e){cad={}}
   aceitar(d);
 }
@@ -339,9 +341,9 @@ function telaJogo(){
   for(const b of raiz.querySelectorAll('#miNav button'))b.setAttribute('aria-pressed',b.dataset.aba===aba);
   const meio=raiz.querySelector('#miMeio');
   if(aba==='mesa'){
-    if(!meio.contains(palco)||!palco){meio.replaceChildren();montarPalco();meio.append(palco)}
+    if(!palco||!meio.contains(palco)){meio.replaceChildren();soltarPalco();montarPalco();meio.append(palco)}
     pintarPalco();
-  }else{const rolagem=(meio.querySelector('.mi-corpo')||{}).scrollTop||0;meio.replaceChildren();palco=null;plano=null;
+  }else{const rolagem=(meio.querySelector('.mi-corpo')||{}).scrollTop||0;meio.replaceChildren();soltarPalco();
     const corpo=el('div',{className:'mi-corpo'});
     if(aba==='cartas')corpo.append(...painelCartas());else if(aba==='caderno')corpo.append(...painelCaderno());else corpo.append(painelDiario());
     meio.append(corpo);corpo.scrollTop=rolagem;
@@ -363,8 +365,23 @@ function acoes(){
 
 // ----- tabuleiro 3D
 const PAL=[['#e6c28a','#b98a4f'],['#f0d9a8','#c9a265'],['#d9a27a','#a8683f'],['#8fc29a','#4f8a62'],['#e8a0b4','#b8607a'],['#a9c8e8','#6a8fb8'],['#c9a0e0','#8a5ab0'],['#bfc8cf','#7f8a93'],['#e6d17a','#b09a2f']];
+function soltarPalco(){if(mq){try{mq.destruir()}catch(e){}mq=null}palco=null;plano=null}
 function montarPalco(){
   palco=el('div',{className:'mi-palco'});
+  const ferr=el('div',{className:'mi-ferr'},[
+    btn('+','',()=>zoom(1.2),{ariaLabel:'Aproximar'}),btn('−','',()=>zoom(1/1.2),{ariaLabel:'Afastar'}),
+    btn('↻','',()=>{cam.rz=(Math.round(cam.rz/90)*90+90)%360;aplicarCam()},{ariaLabel:'Girar o tabuleiro'}),
+    btn('⟲','',()=>{Object.assign(cam,CAM0);aplicarCam()},{ariaLabel:'Voltar a vista'})]);
+  const dica=el('div',{className:'mi-dica',textContent:'Arraste para girar · pince para aproximar'});
+  // maquete realista em WebGL; sem WebGL (ou se ela falhar) fica o tabuleiro simples de antes
+  if(!semMaquete&&window.BZMaquete&&window.BZMaquete.suportado()){
+    palco.classList.add('maquete');
+    try{mq=window.BZMaquete.criar(palco,{salas:SALA,icones:ICO_A,cores:COR,
+      aoTocar:i=>{if(!arrastou)tocouSala(i)},
+      aoPerder:()=>{semMaquete=true;if(aberto&&S&&aba==='mesa'){soltarPalco();desenhar()}}})}catch(e){mq=null}
+    if(mq){palco.append(ferr,dica);ligarGestos();aplicarCam();return}
+    semMaquete=true;palco.classList.remove('maquete');palco.replaceChildren();
+  }
   plano=el('div',{className:'mi-plano'});
   const grade=el('div',{className:'mi-grade'});
   SALA.forEach((nome,i)=>{
@@ -374,14 +391,11 @@ function montarPalco(){
     grade.append(s);
   });
   plano.append(el('div',{className:'mi-laje'}),grade);
-  const ferr=el('div',{className:'mi-ferr'},[
-    btn('+','',()=>zoom(1.2),{ariaLabel:'Aproximar'}),btn('−','',()=>zoom(1/1.2),{ariaLabel:'Afastar'}),
-    btn('↻','',()=>{cam.rz=(Math.round(cam.rz/90)*90+90)%360;aplicarCam()},{ariaLabel:'Girar o tabuleiro'}),
-    btn('⟲','',()=>{cam.rx=55;cam.rz=30;cam.zm=1;aplicarCam()},{ariaLabel:'Voltar a vista'})]);
-  palco.append(plano,ferr,el('div',{className:'mi-dica',textContent:'Arraste para girar · pince para aproximar'}));
+  palco.append(plano,ferr,dica);
   ligarGestos();aplicarCam();
 }
 function aplicarCam(){
+  if(mq){mq.camera(cam);return}
   if(!plano)return;
   const larg=palco.clientWidth||360,alt=palco.clientHeight||360,r=cam.rz*Math.PI/180,ext=(plano.offsetWidth||330)*(Math.abs(Math.cos(r))+Math.abs(Math.sin(r)))+40,base=Math.max(.4,Math.min(1.6,Math.min(larg/(ext*1.08),alt/(ext*Math.sin(cam.rx*Math.PI/180)+70))));
   plano.style.setProperty('--rx',cam.rx+'deg');plano.style.setProperty('--rz',cam.rz+'deg');plano.style.setProperty('--zm',(base*cam.zm).toFixed(3));
@@ -406,6 +420,7 @@ function ligarGestos(){
 function pintarPalco(){
   const eu=S.jogadores[S.eu],aqui=S.pecas[eu.peca];
   const minha=S.fase==='jogo'&&S.vez===S.eu&&!eu.fora&&!S.moveu&&!S.palpitou;
+  if(mq){mq.pintar({pecas:S.pecas,eu:eu.peca,aqui:aqui??-1,alvo:minha,pick:escolhaSala});return}
   const donoDe=new Map(S.jogadores.map(j=>[j.peca,j]));
   plano.querySelectorAll('.mi-sala').forEach(s=>{
     const i=+s.dataset.sala;
@@ -511,7 +526,7 @@ function telaFim(){
   const outra=async()=>{
     const adv=lerAdv(),n=meuNome();
     fecharFolha();await api(`/misterio/sala/${ses.codigo}/sair`,{});
-    ses=null;S=null;salvarSes();vezAntes=-1;plano=null;palco=null;cad={};aba='mesa';fimMostrado=false;
+    ses=null;S=null;salvarSes();vezAntes=-1;soltarPalco();cad={};aba='mesa';fimMostrado=false;
     if(!(await criarSolo(n,adv)))desenhar();
   };
   const f=folha(titulo,sub,
@@ -530,7 +545,7 @@ function abrir(){
   desenhar();atualizar();ciclo();
 }
 function fechar(){
-  aberto=false;raiz.hidden=true;clearTimeout(timer);fecharFolha();plano=null;palco=null;
+  aberto=false;raiz.hidden=true;clearTimeout(timer);fecharFolha();soltarPalco();
   document.body.classList.remove('inmisterio');
   atualizarDestaque();
   if(window.BZP&&window.BZP.irPara)window.BZP.irPara('jogos');
@@ -611,6 +626,6 @@ function atualizarDestaque(){
 }
 montarMenu();
 
-window.addEventListener('resize',()=>{if(aberto&&plano)aplicarCam()});
+window.addEventListener('resize',()=>{if(aberto&&plano&&!mq)aplicarCam()});
 document.addEventListener('visibilitychange',()=>{if(aberto&&!document.hidden)atualizar()});
 })();

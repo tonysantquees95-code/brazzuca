@@ -9,7 +9,7 @@
   - `avatares.js`: os 28 avatares (16 pessoas, 12 bichos e personagens) em SVG.
   - `fx.js`: sons, vibração, falas do Seu Zé e dicas.
   - `online.js`: modo online em dupla (sala de espera, amigos, barra da partida); cada jogo liga nele com `window.BZOnline`.
-  - `misterio.js`: Mistério no Boteco (telas, tabuleiro 3D, caderno) e o menu com categorias.
+  - `misterio.js`: Mistério no Boteco (telas, tabuleiro, caderno) e o menu com categorias. `maquete.js`: a mesa em maquete 3D (WebGL próprio); sem WebGL o `misterio.js` usa o tabuleiro simples.
   - `conta.js`: entrada com o Vetorial ID, Atualizar, Instalar (web), feedback, Sair e o voltar do Android.
 - `android/`: a casca Android (`MainActivity.java`: bordas da tela, voltar e atualização).
 - `.github/workflows/app.yml`: testa, compila, assina e publica a release `1.N` com `Brazzuca.apk`.
@@ -26,6 +26,7 @@ Reverta o commit em `main`; sai uma versão nova, com número maior, que instala
 ## Movimentações importantes
 | Data | O que mudou | Onde |
 | --- | --- | --- |
+| 2026-12-13 | Mistério no Boteco: a mesa virou uma maquete 3D realista (piso, paredes, móveis em miniatura em cada sala, sombras e luz suave, rua de pedra portuguesa e placa de latão) desenhada em WebGL próprio, sem biblioteca. Desenha só quando algo muda; sombra em 1024 px no celular. Tocar no chão ou no nome da sala anda; arrastar gira; pinça aproxima; peões pulam de sala em sala (sem pulo com movimento reduzido). Sem WebGL, ou se o contexto cair, volta o tabuleiro simples de antes. Regras e servidor não mudaram | `web/maquete.js`, `web/misterio.js`, `web/index.html`, `teste/maquete.test.mjs` |
 | 2026-12-11 | Lote 1 da auditoria: nome do 1x1 (e apelido do online) escapado antes de qualquer innerHTML (`escHtml` em `tiles`/resultado, que só reabre `<p>`/`<b>`); atualizador só aceita `github.com/tonysantquees95-code/brazzuca/releases/download/.../Brazzuca.apk` com SHA-256 obrigatório, teto de 512 MB e rehash antes de instalar; regra anti-`assembleDebug` no teste de segurança (o APK já era `assembleRelease`) | `web/index.html`, `android/.../MainActivity.java`, `teste/seguranca-repo.test.mjs`, `teste/seguranca.permitidos.json` |
 | 2026-12-11 | Mistério no Boteco ganhou o modo solo: o menu do jogo tem o cartão "Jogar solo" (2 ou 3 adversários do computador: Seu Zé fácil, Dona Rosa médio, Seu Joaquim difícil). A partida nasce já começada no servidor e os computadores jogam logo depois de cada jogada da pessoa; errar a acusação encerra a partida; "Jogar de novo" repete a escolha. Sob o aviso há um resumo das últimas jogadas | `web/misterio.js`, `vetorial-servidor/servidor/src/misterio/jogo.js` |
 | 2026-12-09 | Online em todos os jogos: Dominó (2 ou 4 em duplas), Memória, Vira Cor (2 a 4), Truco paulista (2, sem mão de onze e sem envido/flor), Jong (2), Sudoku, Encaixa Números e Caça-palavras (todos na mesma grade, 2 a 4), Forca e Paciência (corrida, 2 a 4). Chat escrito com filtro, bloquear e denunciar dentro da mesa. As cartas e peças vêm da semente da mesa (`BZOnline.semeado`): cada celular refaz a partida lance a lance. Ajudas comuns em `index.html`: `entrarOnline`, `vezOn`, `corridaBarra` (exportadas em `BZG`) | `web/online.js`, `index.html`, `cartas.js`, `numeros.js`, `mesa.js` |
