@@ -21,12 +21,13 @@ const icoC=c=>c<6?ICO_S[c]:c<12?ICO_O[c-6]:ICO_A[c-12];
 const tipoC=c=>c<6?'s':c<12?'o':'a';
 
 const COMO=[
- ['O crime','A féria da noite sumiu do cofre do boteco! Um suspeito, um objeto e uma sala estão no envelope secreto. Descubra os três antes dos outros.'],
- ['Na sua vez','1) Toque numa sala do tabuleiro para ir até lá. 2) Faça um palpite: escolha um suspeito e um objeto (a sala é onde você está). 3) Passe a vez.'],
- ['Os palpites','Quem tiver uma das três cartas do palpite mostra UMA só, escondida, para quem perguntou. Os outros só ficam sabendo que alguém mostrou.'],
- ['O caderno','Anote no caderno o que você descobre. Suas cartas e as que mostraram para você já aparecem marcadas.'],
- ['Acusar','Quando tiver certeza, toque em Acusar e diga suspeito, objeto e sala. Acertou, ganhou! Errou, está fora da investigação, mas continua mostrando cartas.'],
- ['Jogando solo','Sem ninguém por perto? Escolha 2 ou 3 adversários do computador: Seu Zé é distraído, Dona Rosa é esperta e Seu Joaquim não perdoa. Eles jogam sozinhos na vez deles; o que aconteceu aparece logo abaixo do aviso e no Diário. Se você errar a acusação, a partida acaba.']
+ ['💰','O crime','A féria da noite sumiu do cofre do boteco! No envelope secreto estão 1 suspeito, 1 objeto e 1 sala. Descubra os três antes dos outros.'],
+ ['🃏','Suas cartas','No começo você recebe algumas cartas. Elas NÃO estão no envelope: pode riscar do caderno.'],
+ ['🚶','1. Ande','Na sua vez, toque numa sala da maquete para ir até lá.'],
+ ['🔎','2. Dê um palpite','Escolha um suspeito e um objeto (a sala é onde você está). O próximo jogador que tiver uma dessas cartas mostra UMA só, escondida, só para você.'],
+ ['📝','3. Anote','A carta que mostraram aparece grande na tela e já fica riscada no caderno. Se ninguém tiver nenhuma, é uma pista forte!'],
+ ['⚖️','4. Acuse ou passe','Tem certeza do envelope? Acuse com suspeito, objeto e sala: acertou, ganhou! Errou, sai da investigação (mas continua mostrando cartas). Sem certeza, passe a vez.'],
+ ['💻','Jogando solo','Escolha 2 ou 3 adversários do computador: Seu Zé é distraído, Dona Rosa é esperta e Seu Joaquim não perdoa. No solo, errar a acusação encerra a partida.']
 ];
 
 // ---------------------------------------------------------------- estilo
@@ -70,6 +71,45 @@ const css=el('style');css.textContent=`
 #mi .mi-aviso{margin:0 10px;padding:7px 12px;border-radius:14px;background:#0007;border:1px solid #ffffff2e;font-size:13.5px;font-weight:700;text-align:center;flex:none;min-height:36px;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
 #mi .mi-aviso.sua{background:linear-gradient(#ffe38a,#f0a818);color:#4a2a00;border-color:#fff;animation:mipulsa 1.4s ease-in-out infinite}
 @keyframes mipulsa{50%{box-shadow:0 0 18px var(--accent,#ffd24a)}}
+#mi .mi-aviso{flex-direction:column;gap:5px}
+#mi .mi-av-txt{display:flex;flex-direction:column;align-items:center;gap:2px}
+#mi .mi-av-txt small{font-size:12px;font-weight:600;opacity:.8;line-height:1.25}
+#mi .mi-av-passos{display:flex;gap:4px;justify-content:center;flex-wrap:wrap}
+#mi .mi-av-p{display:flex;align-items:center;gap:4px;padding:3px 9px 3px 4px;border-radius:99px;background:#0000002a;font-size:12px;font-weight:900;opacity:.6}
+#mi .mi-av-p i{font-style:normal;width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#fff8;font-size:13px}
+#mi .mi-av-p.agora{opacity:1;background:#4a2a00;color:#ffe38a;box-shadow:0 0 0 2px #fff}
+#mi .mi-av-p.feito{opacity:.85}
+#mi .mi-av-dica{font-size:13.5px;font-weight:800;line-height:1.3}
+#mi .mi-passos{display:flex;flex-direction:column;gap:8px}
+#mi .mi-passo{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:16px;background:#ffffff0f;border:1px solid #ffffff22}
+#mi .mi-passo .mi-ico{flex:none;width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;background:linear-gradient(#ffe38a,#f0a818);box-shadow:0 3px 0 #8a5a00}
+#mi .mi-passo b{display:block;font-size:15px;color:var(--accent,#ffd24a)}
+#mi .mi-passo p{margin:2px 0 0;font-size:13.5px;line-height:1.35;color:#e8d3ae}
+#mi .mi-revela{position:absolute;inset:0;z-index:25;background:radial-gradient(circle at 50% 40%,#5a3510ee,#000e 75%);display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px max(14px,env(safe-area-inset-bottom));animation:mirvfundo .25s ease-out}
+#mi .mi-rv-caixa{width:100%;max-width:420px;max-height:100%;overflow:auto;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#mi .mi-revela.guia .mi-rv-caixa{align-items:stretch;text-align:left;padding:16px;border-radius:20px;background:linear-gradient(#3b2616,#24170e);border:2px solid #a8713f}
+#mi .mi-rv-titulo{font-size:24px;font-style:italic;font-weight:900;line-height:1.15;color:var(--accent,#ffd24a);text-shadow:0 2px 0 #8a4b00}
+#mi .mi-revela.guia .mi-rv-titulo{text-align:center}
+#mi .mi-revela p{margin:0;font-size:15.5px;font-weight:700;line-height:1.4;color:#f3e2c2}
+#mi .mi-rv-grande{font-size:96px;line-height:1;animation:mirvpula .6s cubic-bezier(.3,1.6,.5,1)}
+#mi .mi-rv-gira{position:relative;width:min(58vw,230px);aspect-ratio:2/3;perspective:900px}
+#mi .mi-rv-gira>*{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+#mi .mi-rv-gira .mi-carta{animation:mirvfrente .9s cubic-bezier(.3,1.3,.5,1) both;border-width:6px;box-shadow:0 0 40px #ffd24a99,0 16px 30px #000a}
+#mi .mi-rv-gira .mi-carta .mi-ico{font-size:96px}
+#mi .mi-rv-gira .mi-carta b{font-size:24px}
+#mi .mi-rv-gira .mi-carta small{font-size:13px;top:10px}
+#mi .mi-rv-verso{border-radius:14px;border:6px solid #fff;background:repeating-linear-gradient(45deg,#7a1f17 0 10px,#a52a20 10px 20px);display:flex;align-items:center;justify-content:center;font-size:70px;animation:mirvverso .9s cubic-bezier(.3,1.3,.5,1) both}
+#mi .mi-rv-mao{width:100%;grid-template-columns:repeat(auto-fit,minmax(96px,1fr))}
+#mi .mi-rv-mao .mi-carta{animation:mirvpula .5s cubic-bezier(.3,1.6,.5,1) both}
+#mi .mi-rv-mao .mi-carta:nth-child(2){animation-delay:.08s}#mi .mi-rv-mao .mi-carta:nth-child(3){animation-delay:.16s}#mi .mi-rv-mao .mi-carta:nth-child(4){animation-delay:.24s}#mi .mi-rv-mao .mi-carta:nth-child(5){animation-delay:.32s}#mi .mi-rv-mao .mi-carta:nth-child(6){animation-delay:.4s}
+#mi .mi-revela .mi-bt{max-width:320px}
+#mi .mi-rv-marca{display:flex;align-items:center;gap:8px;font-size:14px;margin:4px 0 0;letter-spacing:0}
+#mi .mi-rv-marca input{width:22px;height:22px;accent-color:var(--accent,#ffd24a)}
+@keyframes mirvfundo{from{opacity:0}}
+@keyframes mirvpula{from{transform:scale(.3);opacity:0}}
+@keyframes mirvfrente{0%{transform:rotateY(180deg) scale(.5)}100%{transform:rotateY(0) scale(1)}}
+@keyframes mirvverso{0%{transform:rotateY(0) scale(.5)}100%{transform:rotateY(-180deg) scale(1)}}
+@media (prefers-reduced-motion:reduce){#mi .mi-revela,#mi .mi-revela *{animation:none!important}#mi .mi-rv-verso{display:none}}
 #mi .mi-palco{flex:1;min-height:200px;position:relative;overflow:hidden;perspective:900px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 #mi .mi-palco.maquete{perspective:none;min-height:240px}
 #mi .mi-plano{position:absolute;left:50%;top:50%;width:330px;height:330px;margin:-165px 0 0 -165px;transform-style:preserve-3d;transform:scale(var(--zm,1)) rotateX(var(--rx,55deg)) rotateZ(var(--rz,30deg));transition:transform .08s linear}
@@ -179,7 +219,7 @@ function toast(txt){
 function aceitar(d){
   if(!d||d.versao===undefined)return;
   if(S&&S.codigo===d.codigo&&d.versao<S.versao)return;
-  S=d;desenhar();
+  S=d;desenhar();novidades();
   if(S.fase==='jogo'&&S.vez===S.eu&&vezAntes!==S.eu){try{navigator.vibrate&&navigator.vibrate([120,60,120])}catch(e){}}
   vezAntes=S.fase==='jogo'?S.vez:-1;
 }
@@ -204,7 +244,7 @@ async function jogada(acao,corpo,depois){
   else toast(r.d.error||'Não deu certo. Tente de novo.');
 }
 function esquecer(msg){
-  ses=null;S=null;salvarSes();vezAntes=-1;soltarPalco();cad={};aba='mesa';fimMostrado=false;
+  ses=null;S=null;salvarSes();vezAntes=-1;esquecerNovidades();soltarPalco();cad={};aba='mesa';fimMostrado=false;
   desenhar();if(msg)setTimeout(()=>toast(msg),50);
 }
 function entrouNaSala(d){
@@ -334,7 +374,7 @@ function telaJogo(){
   const av=raiz.querySelector('#miAviso'),minha=S.fase==='jogo'&&S.vez===S.eu;
   av.className='mi-aviso'+(minha?' sua':'');
   const eu=S.jogadores[S.eu];
-  av.textContent=S.fase==='fim'?'Fim de jogo!':minha?(eu.fora?'':!S.moveu&&!S.palpitou?'É a sua vez! Toque numa sala para ir até lá.':S.palpitou?'Palpite feito. Acuse ou passe a vez.':'Agora faça um palpite, acuse ou passe a vez.'):`Vez de ${S.jogadores[S.vez].nome}…`;
+  pintarAviso(av,minha,eu);
   const res=raiz.querySelector('#miResumo');
   res.hidden=!S.solo;
   if(S.solo)res.replaceChildren(...S.log.slice(-3).map(l=>el('p',{className:l.carta!==undefined?'priv':'',textContent:l.t})));
@@ -352,6 +392,74 @@ function telaJogo(){
   if(S.fase==='fim')telaFim();
 }
 
+// o aviso mostra a vez como 3 passos (andar, palpite, acusar ou passar) e uma dica do que fazer agora
+function pintarAviso(av,minha,eu){
+  if(S.fase==='fim'){av.replaceChildren(el('b',{textContent:'Fim de jogo!'}));return}
+  if(!minha||eu.fora){
+    const ult=[...S.log].reverse().find(l=>l.carta===undefined&&!/^Vez de /.test(l.t));
+    av.replaceChildren(el('div',{className:'mi-av-txt'},[el('b',{textContent:eu.fora&&minha?'Você está fora da investigação.':`Vez de ${S.jogadores[S.vez].nome}`}),
+      ...(ult?[el('small',{textContent:ult.t})]:[])]));
+    return;
+  }
+  const aqui=S.pecas[eu.peca],noLugar=aqui!==null&&aqui!==undefined;
+  const fase=S.palpitou?2:S.moveu?1:0;
+  const P=[['🚶','Andar'],['🔎','Palpite'],['⚖️','Acusar ou passar']];
+  const dica=fase===0?(noLugar?`Toque numa sala da maquete para andar. Se quiser, fique no ${SALA[aqui]} e já dê o palpite.`:'Toque numa sala da maquete para ir até lá.')
+    :fase===1?`Você está no ${SALA[aqui]}. Toque em 🔎 Palpite e escolha um suspeito e um objeto.`
+    :'Tem certeza do envelope? Acuse. Se não, passe a vez.';
+  av.replaceChildren(el('div',{className:'mi-av-passos'},P.map(([i,t],k)=>el('span',{className:'mi-av-p'+(k<fase?' feito':k===fase?' agora':'')},[el('i',{textContent:k<fase?'✓':i}),document.createTextNode(t)]))),
+    el('div',{className:'mi-av-dica',textContent:dica}));
+}
+
+// ----- novidades: a carta que mostraram para você (grande, virando), o "ninguém tinha", as suas cartas no começo e o guia
+let fila=[],mostrando=null;
+function novidades(){
+  if(!S||!ses||S.fase==='sala')return;
+  const chave='bz-mist-n-'+S.codigo,maxN=S.log.reduce((m,l)=>Math.max(m,l.n||0),0),visto=ler(chave);
+  if(S.fase==='jogo'&&!ler('bz-mist-guia-ok')&&!ler('bz-mist-guia-'+S.codigo)){gravar('bz-mist-guia-'+S.codigo,'1');fila.push({tipo:'guia'})}
+  if(S.fase==='jogo'&&S.minhaMao&&S.minhaMao.length&&!ler('bz-mist-mao-'+S.codigo)){gravar('bz-mist-mao-'+S.codigo,'1');fila.push({tipo:'mao'})}
+  if(visto){
+    const ate=+visto,eu=S.jogadores[S.eu];
+    S.log.forEach((l,k)=>{
+      if(!(l.n>ate))return;
+      if(l.carta!==undefined)fila.push({tipo:'carta',carta:l.carta,de:l.t.split(' mostrou a você')[0]});
+      else if(/^Ninguém tinha/.test(l.t)){const pal=S.log.slice(0,k).reverse().find(x=>/ palpitou: /.test(x.t));if(pal&&pal.t.startsWith(eu.nome+' palpitou: '))fila.push({tipo:'ninguem'})}
+    });
+  }
+  gravar(chave,String(maxN));
+  if(mostrando&&!raiz.contains(mostrando))raiz.append(mostrando);
+  if(!mostrando)proximo();
+}
+function proximo(){
+  if(mostrando){mostrando.remove();mostrando=null}
+  const it=fila.shift();if(!it||!aberto||!S)return;
+  let conteudo,botoes;
+  const fim=()=>proximo();
+  if(it.tipo==='carta'){
+    try{navigator.vibrate&&navigator.vibrate(80)}catch(e){}
+    conteudo=[el('div',{className:'mi-rv-titulo',textContent:`${it.de} mostrou uma carta para você!`}),
+      el('div',{className:'mi-rv-gira'},[el('div',{className:'mi-rv-verso'},[el('span',{textContent:'❓'})]),cartaEl(it.carta)]),
+      el('p',{textContent:`${nomeC(it.carta)} NÃO está no envelope. Já risquei no seu caderno.`})];
+    botoes=[btn('Entendi','mi-bt ouro',fim)];
+  }else if(it.tipo==='ninguem'){
+    conteudo=[el('div',{className:'mi-rv-grande',textContent:'🤫'}),el('div',{className:'mi-rv-titulo',textContent:'Ninguém tinha nenhuma das três!'}),
+      el('p',{textContent:'Se essas cartas também não estão na sua mão, elas podem estar no envelope. É uma pista forte para acusar.'})];
+    botoes=[btn('Boa pista!','mi-bt ouro',fim)];
+  }else if(it.tipo==='mao'){
+    conteudo=[el('div',{className:'mi-rv-titulo',textContent:'Estas são as suas cartas'}),el('div',{className:'mi-cartas mi-rv-mao'},S.minhaMao.map(cartaEl)),
+      el('p',{textContent:'Só você vê. Elas NÃO estão no envelope, e já estão riscadas no seu caderno. Você pode vê-las de novo na aba Cartas.'})];
+    botoes=[btn('Começar a investigar','mi-bt ouro',fim)];
+  }else{
+    const marca=el('input',{type:'checkbox',id:'miGuiaOk'});
+    conteudo=[el('div',{className:'mi-rv-titulo',textContent:'Como jogar'}),passosComo(),el('label',{className:'mi-rv-marca'},[marca,document.createTextNode('Não mostrar de novo')])];
+    botoes=[btn('Entendi','mi-bt ouro',()=>{if(marca.checked)gravar('bz-mist-guia-ok','1');fim()})];
+  }
+  mostrando=el('div',{className:'mi-revela'+(it.tipo==='guia'?' guia':'')},[el('div',{className:'mi-rv-caixa'},[...conteudo,...botoes])]);
+  mostrando.setAttribute('role','dialog');mostrando.setAttribute('aria-label',it.tipo==='carta'?'Carta mostrada para você':'Aviso');
+  raiz.append(mostrando);
+  const b=mostrando.querySelector('.mi-bt');if(b)setTimeout(()=>b.focus(),60);
+}
+
 function acoes(){
   const caixa=raiz.querySelector('#miAcoes');
   const minha=S.fase==='jogo'&&S.vez===S.eu&&!S.jogadores[S.eu].fora;
@@ -365,6 +473,7 @@ function acoes(){
 
 // ----- tabuleiro 3D
 const PAL=[['#e6c28a','#b98a4f'],['#f0d9a8','#c9a265'],['#d9a27a','#a8683f'],['#8fc29a','#4f8a62'],['#e8a0b4','#b8607a'],['#a9c8e8','#6a8fb8'],['#c9a0e0','#8a5ab0'],['#bfc8cf','#7f8a93'],['#e6d17a','#b09a2f']];
+function esquecerNovidades(){fila=[];if(mostrando){mostrando.remove();mostrando=null}}
 function soltarPalco(){if(mq){try{mq.destruir()}catch(e){}mq=null}palco=null;plano=null}
 function montarPalco(){
   palco=el('div',{className:'mi-palco'});
@@ -411,7 +520,7 @@ function ligarGestos(){
     if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(dist0>0){cam.zm=Math.max(.6,Math.min(2,zm0*d/dist0));arrastou=true;aplicarCam()}return}
     if(!ult)return;const dx=e.clientX-ult.x,dy=e.clientY-ult.y;
     if(!arrastou&&Math.hypot(dx,dy)<6)return;
-    arrastou=true;cam.rz=(cam.rz+dx*.5)%360;cam.rx=Math.max(20,Math.min(75,cam.rx-dy*.35));ult={x:e.clientX,y:e.clientY};aplicarCam();
+    arrastou=true;cam.rz=(cam.rz+(mq?-dx:dx)*.5)%360;cam.rx=Math.max(20,Math.min(75,cam.rx-dy*.35));ult={x:e.clientX,y:e.clientY};aplicarCam();
   });
   const fim=e=>{pts.delete(e.pointerId);ult=pts.size===1?[...pts.values()][0]:null;setTimeout(()=>{if(!pts.size)arrastou=false},60)};
   palco.addEventListener('pointerup',fim);palco.addEventListener('pointercancel',fim);
@@ -478,10 +587,11 @@ function folhaAcusacao(){
     [el('div',{className:'mi-sub',textContent:'Suspeito'}),opcoes(SUSP,ICO_S,s),el('div',{className:'mi-sub',textContent:'Objeto'}),opcoes(OBJ,ICO_O,o),el('div',{className:'mi-sub',textContent:'Sala'}),opcoes(SALA,ICO_A,a)],
     [ok,btn('Cancelar','mi-bt sec',fecharFolha)]);
 }
+function passosComo(){
+  return el('div',{className:'mi-passos'},COMO.map(([i,t,x])=>el('div',{className:'mi-passo'},[el('span',{className:'mi-ico',textContent:i}),el('div',{},[el('b',{textContent:t}),el('p',{textContent:x})])])));
+}
 function comoJogar(){
-  const corpo=[];
-  for(const [t,x] of COMO){corpo.push(el('div',{className:'mi-sub',textContent:t}),el('p',{textContent:x}))}
-  const f=folha('Como jogar',null,corpo,[btn('Entendi','mi-bt ouro',fecharFolha)]);
+  const f=folha('Como jogar',null,[passosComo()],[btn('Entendi','mi-bt ouro',fecharFolha)]);
   if(!raiz.contains(f))raiz.append(f);
 }
 
@@ -526,7 +636,7 @@ function telaFim(){
   const outra=async()=>{
     const adv=lerAdv(),n=meuNome();
     fecharFolha();await api(`/misterio/sala/${ses.codigo}/sair`,{});
-    ses=null;S=null;salvarSes();vezAntes=-1;soltarPalco();cad={};aba='mesa';fimMostrado=false;
+    ses=null;S=null;salvarSes();vezAntes=-1;esquecerNovidades();soltarPalco();cad={};aba='mesa';fimMostrado=false;
     if(!(await criarSolo(n,adv)))desenhar();
   };
   const f=folha(titulo,sub,
@@ -545,7 +655,7 @@ function abrir(){
   desenhar();atualizar();ciclo();
 }
 function fechar(){
-  aberto=false;raiz.hidden=true;clearTimeout(timer);fecharFolha();soltarPalco();
+  aberto=false;raiz.hidden=true;clearTimeout(timer);fecharFolha();esquecerNovidades();soltarPalco();
   document.body.classList.remove('inmisterio');
   atualizarDestaque();
   if(window.BZP&&window.BZP.irPara)window.BZP.irPara('jogos');
