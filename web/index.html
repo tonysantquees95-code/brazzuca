@@ -1146,13 +1146,15 @@ const DOM={
   zeChoice(hand,line,level){
     const opts=[];hand.forEach((t,i)=>DOM.sides(t,line).forEach(side=>opts.push({i,t,side})));
     if(!opts.length)return null;
-    if(level==='facil')return pick(opts);
-    // médio descarta as pedras pesadas; difícil também guarda variedade na mão
+    // médio acerta só metade das vezes
+    if(level==='medio'&&Math.random()<.5)return pick(opts);
+    // médio descarta as pedras pesadas; difícil também guarda variedade na mão;
+    // fácil faz o contrário: solta a pedra leve, guarda carroças e pesadas e fica com menos saída
     const value=o=>{let v=o.t[0]+o.t[1]+(o.t[0]===o.t[1]?4:0);
-      if(level==='dificil'){const l=line.map(x=>x.slice());DOM.put(o.t,l,o.side);const rest=hand.filter((_,k)=>k!==o.i);
+      if(level!=='medio'){const l=line.map(x=>x.slice());DOM.put(o.t,l,o.side);const rest=hand.filter((_,k)=>k!==o.i);
         v+=3*rest.filter(t=>DOM.sides(t,l).length).length}
       return v};
-    return opts.sort((a,b)=>value(b)-value(a))[0];
+    return opts.sort((a,b)=>level==='facil'?value(a)-value(b):value(b)-value(a))[0];
   }
 };
 function domino(){
@@ -1171,7 +1173,7 @@ function domino(){
   const tile=(t,cls,tag='span',parent)=>{const e=el(tag,'dom '+cls,parent);e.innerHTML=half(t[0])+half(t[1]);e.setAttribute('aria-label',`Pedra ${t[0]} e ${t[1]}`);return e};
   const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=fn};
   // reduz as pedras da mesa até a corrente toda caber
-  const size=()=>{let s=40;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
+  const size=()=>{let s=46;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
   window.BZMesa3D&&window.BZMesa3D.ligar(table,chain,'domino');
   function render(){
     const view=duo?turn:'v',mineH=handOf(view),opp=handOf(other(view)),my=turn===view&&!over&&!hidden;
@@ -1272,7 +1274,7 @@ function dominoOnline(){
   const count=el('div','domCount'),backs=el('div','domBacks'),table=el('div','fit domTable'),chain=el('div','domChain',table),act=el('div','chips'),mine=el('div','domHand');
   const tile=(t,cls,tag='span',parent)=>{const e=el(tag,'dom '+cls,parent);e.innerHTML=half(t[0])+half(t[1]);e.setAttribute('aria-label',`Pedra ${t[0]} e ${t[1]}`);return e};
   const button=(label,fn)=>{const b=el('button','',act);b.textContent=label;b.onclick=fn};
-  const size=()=>{let s=40;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
+  const size=()=>{let s=46;do{chain.style.setProperty('--d',s+'px');s--}while(s>=9&&(chain.scrollHeight>table.clientHeight||chain.scrollWidth>table.clientWidth))};
   window.BZMesa3D&&window.BZMesa3D.ligar(table,chain,'domino');
   // as pedras saem da semente: os celulares embaralham igual e só mostram a mão de quem está com ele
   function deal(q){
@@ -1510,7 +1512,7 @@ function damas(){
 
 /* ---------- casca comum ---------- */
 const GAMES={
- domino:{name:'DOMINÓ',run:domino,help:'<h2>Dominó</h2><h3>Como jogar</h3><ol><li>Toque em uma pedra acesa da sua mão.</li><li>Se ela couber nas duas pontas, escolha esquerda ou direita.</li><li>Sem pedra que encaixe, compre do monte. Com o monte vazio, passe.</li></ol><h3>Regras</h3><ul><li>Você e o adversário começam com 7 pedras.</li><li><b>Saída:</b> começa quem tem a carroça 6-6. Se ninguém tiver, a 5-5, depois a 4-4 e assim por diante. Sem nenhuma carroça nas mãos, as pedras são embaralhadas de novo.</li><li>Nas rodadas seguintes, começa quem venceu a anterior, com a pedra que quiser.</li><li><b>Soma até 50:</b> quem bate soma os pontos que sobraram na mão do outro. Jogo trancado: vence a mão mais leve.</li><li><b>Batidas até 6:</b> simples vale 1, carroça 2, lá-e-lô (serve nas duas pontas diferentes) 3 e cruzada (carroça que serve nas duas pontas) 4. Jogo trancado vale 1.</li></ul>'},
+ domino:{name:'DOMINÓ',run:domino,help:'<h2>Dominó</h2><h3>Como jogar</h3><ol><li>Toque em uma pedra acesa da sua mão.</li><li>Se ela couber nas duas pontas, escolha esquerda ou direita.</li><li>Sem pedra que encaixe, compre do monte. Com o monte vazio, passe.</li></ol><h3>Níveis</h3><p><b>Fácil:</b> o Seu Zé joga mal de propósito: solta as pedras leves e fica com as pesadas e as carroças na mão. <b>Médio:</b> ele acerta a jogada só metade das vezes. <b>Difícil:</b> ele joga sempre a melhor pedra.</p><h3>Regras</h3><ul><li>Você e o adversário começam com 7 pedras.</li><li><b>Saída:</b> começa quem tem a carroça 6-6. Se ninguém tiver, a 5-5, depois a 4-4 e assim por diante. Sem nenhuma carroça nas mãos, as pedras são embaralhadas de novo.</li><li>Nas rodadas seguintes, começa quem venceu a anterior, com a pedra que quiser.</li><li><b>Soma até 50:</b> quem bate soma os pontos que sobraram na mão do outro. Jogo trancado: vence a mão mais leve.</li><li><b>Batidas até 6:</b> simples vale 1, carroça 2, lá-e-lô (serve nas duas pontas diferentes) 3 e cruzada (carroça que serve nas duas pontas) 4. Jogo trancado vale 1.</li></ul>'},
  damas:{name:'DAMAS',run:damas,help:'<h2>Damas</h2><h3>Como jogar</h3><ol><li>Escolha claras ou vermelhas. As claras sempre começam.</li><li><b>Desfazer</b> volta a sua última jogada. A partida deixa de contar para o recorde.</li><li>Toque em uma peça marcada e depois na casa de destino.</li><li>Em capturas seguidas, toque em cada parada.</li></ol><h3>Regras brasileiras</h3><ul><li>A pedra anda para a frente na diagonal e captura para a frente e para trás.</li><li><b>Capturar é obrigatório</b>, e vale o caminho que pega mais peças.</li><li>Vira dama a pedra que terminar a jogada na última linha.</li><li>A dama anda e captura quantas casas quiser na diagonal.</li><li>Vence quem deixar o outro sem jogadas.</li><li>20 lances de dama de cada lado sem captura nem avanço de pedra dão empate.</li></ul>'},
  velha:{name:'JOGO DA VELHA',run:velha,help:'<h2>Jogo da Velha</h2><h3>Como jogar</h3><ol><li>Você é o <b>X</b> e o adversário é o <b>O</b>.</li><li>Toque em uma casa vazia para marcar.</li><li>Escolha o nível no alto da mesa. Trocar de nível começa outra partida.</li></ol><h3>Regras</h3><ul><li>Vence quem fizer três marcas em linha, coluna ou diagonal.</li><li>Mesa cheia sem trinca é <b>velha</b> (empate).</li><li>A cada partida muda quem começa.</li><li>No difícil o computador não perde: o máximo é empatar.</li></ul>'},
  forca:{name:'FORCA',run:forca,help:'<h2>Forca</h2><h3>Como jogar</h3><ol><li>Veja a dica no alto.</li><li>Toque nas letras para descobrir a palavra.</li></ol><h3>Regras</h3><ul><li>Cada letra errada desenha uma parte do boneco.</li><li><b>Fácil:</b> dica, primeira letra aberta e 6 erros. <b>Médio:</b> dica e 6 erros. <b>Difícil:</b> sem dica e só 4 erros.</li><li>Acentos e Ç já vêm juntos: a letra C revela o Ç, o A revela o Ã.</li></ul>'},

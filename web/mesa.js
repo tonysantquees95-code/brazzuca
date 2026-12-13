@@ -12,7 +12,7 @@ const css=`
 .chips button:disabled{opacity:.4;cursor:default}
 /* mesa de dominó */
 .domChain{transform:none}
-.domTable{width:84%!important;max-width:430px;border:11px solid var(--w1);border-radius:20px;overflow:visible;
+.domTable{width:96%!important;max-width:640px;border:11px solid var(--w1);border-radius:20px;overflow:visible;
   background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--felt1) 92%,#fff),var(--felt2));
   box-shadow:inset 0 0 0 2px #0006,inset 0 8px 22px #0009,0 0 0 2px var(--w3),0 7px 0 2px var(--w2),0 13px 0 2px #1a0d05,0 28px 28px #000c;
   transform:perspective(1700px) rotateX(calc(22deg*var(--tk)))}
@@ -24,7 +24,7 @@ const css=`
 .dom.double .half+.half:before,.dom.mine .half+.half:before{left:calc(50% - 2.5px);top:-3.5px}
 .dom.mine{border:1px solid #fff;border-right-color:#c4a874;box-shadow:0 2px 0 #e2cb98,0 4px 0 #c9aa70,0 7px 0 #8f7040,0 12px 10px #000b}
 .domHand .dom.mine{--d:28px}
-.domTable{min-height:140px!important}
+.domTable{min-height:160px!important}
 .domHand{gap:6px;padding:8px 4px;border-radius:14px;background:linear-gradient(#0003,#0007)}
 .domBacks{display:flex;gap:3px;justify-content:center;flex-wrap:wrap}
 .domBacks i{width:15px;height:26px;border-radius:4px;background:linear-gradient(135deg,#fbf3df,#d9c08c);box-shadow:0 3px 0 #8f7040,0 5px 5px #0008}

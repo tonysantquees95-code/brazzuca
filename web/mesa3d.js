@@ -232,8 +232,8 @@ function modoDomino(caixa,alvo){
   const vistas=new WeakSet(),quedas=new Map();
   return{
     tipo:'domino',limpar:true,
-    vista:{az:0,el:62,zm:1},
-    limites:()=>[-5.5,5.5,-.8,.5,-D/2-.5,D/2+.5],
+    vista:{az:0,el:76,zm:1},
+    limites:()=>[-5.15,5.15,-.5,.35,-D/2-.25,D/2+.25],
     chaveEstatica:()=>Math.round(D*10),
     estatico(G,t){
       const m=t.madeira,F=.45,A=.3,fe=t.feltro;
@@ -377,6 +377,7 @@ const MODOS={damas:(c,a)=>modoTabuleiro(c,a,'damas'),xadrez:(c,a)=>modoTabuleiro
 const css=`
 .m3-on{position:relative!important;perspective:none!important}
 .m3-on.m3-limpa{background:transparent!important;border-color:transparent!important;box-shadow:none!important}
+.m3-on.m3-domino{transform:none!important;border-width:0!important}
 .m3-raiz{position:absolute;inset:0;overflow:hidden;z-index:0;pointer-events:auto}
 .m3-raiz canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
 .m3-alvo{transform-origin:0 0!important;scale:none!important;translate:none!important;rotate:none!important;pointer-events:none!important;background:transparent!important;border-color:transparent!important;box-shadow:none!important;animation:none!important;z-index:1}
