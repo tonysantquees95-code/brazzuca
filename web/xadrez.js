@@ -179,6 +179,7 @@ function xadrez(){
     sel=null;count--;undone=true;moves=legal(s);render();info(duo?`Vez do ${player(s.turn)}`:'Sua vez');
   }
   fit(box,(W,H)=>{const z=Math.floor(Math.min((W-36)/8.3,(H-16)/8,64));grid.style.gridTemplate=`repeat(8,${z}px)/repeat(8,${z}px)`});
+  window.BZMesa3D&&window.BZMesa3D.ligar(box,grid,'xadrez');// a mesa em maquete 3D por baixo das casas
   if(on){
     // o lance do adversário chega como {f, t, p}; só vale se for uma jogada legal nesta posição
     const aplicar=l=>{if(over)return;moves=legal(s);

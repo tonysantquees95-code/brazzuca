@@ -2,7 +2,7 @@
 (()=>{
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem('bz-fx-'+k))??d}catch(e){return d}};
 const put=(k,v)=>{try{localStorage.setItem('bz-fx-'+k,JSON.stringify(v))}catch(e){}};
-const cfg={som:get('som',true),vib:get('vib',true),ze:get('ze',true)};
+const cfg={som:get('som',true),vib:get('vib',true),ze:get('ze',true),mesa3d:get('mesa3d',true)};
 const pick=a=>a[Math.random()*a.length|0];
 /* ---- som sintetizado: sem arquivos, funciona sem internet ---- */
 let ac=null,noise=null;
@@ -62,7 +62,7 @@ function reset(){FX.hints=0;FX.used=false;window.BZP&&window.BZP.calar();hush();
 function useHint(fn){if(!fn||FX.hints>=MAX)return;if(fn()){FX.hints++;FX.used=true;play('dica');hintState()}}
 const mark=(...els)=>{els.forEach(e=>{if(!e)return;e.classList.add('dica');setTimeout(()=>e.classList.remove('dica'),3500)});return els.some(Boolean)};
 const FX=window.BZFX={cfg,play,ze,hush,burst,shake,reset,useHint,mark,hints:0,used:false,log:[],pick,
-  set(k,v){cfg[k]=v;put(k,v);if(k==='ze'&&!v)hush();draw()}};
+  set(k,v){cfg[k]=v;put(k,v);if(k==='ze'&&!v)hush();if(k==='mesa3d'&&window.BZMesa3D)window.BZMesa3D.ajuste(v);draw()}};
 /* ---- ajustes no menu e botão de som no jogo ---- */
 const SPEAKER=on=>`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z"/>${on?'<path d="M16 9a4 4 0 0 1 0 6M18.500 6.500a8 8 0 0 1 0 11"/>':'<path d="M16 9l6 6M22 9l-6 6"/>'}</svg>`;
 function draw(){
@@ -71,7 +71,7 @@ function draw(){
 }
 function setup(){
   const box=document.getElementById('ajustes');
-  for(const [k,label] of [['som','Som'],['vib','Vibração'],['ze','Falas na mesa']]){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=label;b.onclick=()=>{FX.set(k,!cfg[k]);play('toque')};box.appendChild(b)}
+  for(const [k,label] of [['som','Som'],['vib','Vibração'],['ze','Falas na mesa'],['mesa3d','Mesas em 3D']]){const b=document.createElement('button');b.type='button';b.dataset.k=k;b.textContent=label;b.onclick=()=>{FX.set(k,!cfg[k]);play('toque')};box.appendChild(b)}
   for(const b of document.querySelectorAll('.mudo'))b.onclick=()=>{FX.set('som',!cfg.som);play('toque')};
   // orientação da tela: só existe dentro do app Android
   const app=window.BZApp;
