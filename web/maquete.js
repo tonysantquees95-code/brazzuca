@@ -640,5 +640,6 @@ function criar(caixa,op){
   };
 }
 
-window.BZMaquete={suportado,criar,_teste:{construir,posPeao,vagas,salaNoPonto,centro,ANC,RPEAO,LIM,EXT}};
+// o mesmo motor serve às mesas 3D dos outros jogos (mesa3d.js)
+window.BZMaquete={suportado,criar,nucleo:{Construtor,M,VS,FS,VS_S,FS_S,VS_U,FS_U,ATR,hs,fbm,porPixel,tela,cinza,norm,cruz},_teste:{construir,posPeao,vagas,salaNoPonto,centro,ANC,RPEAO,LIM,EXT}};
 })();
