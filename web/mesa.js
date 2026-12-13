@@ -11,7 +11,7 @@ const css=`
 .board8{scale:.98}
 .chips button:disabled{opacity:.4;cursor:default}
 /* mesa de dominó */
-.domChain{transform:none}
+.domChain{transform:none;max-width:84%!important}
 .domTable{width:96%!important;max-width:640px;border:11px solid var(--w1);border-radius:20px;overflow:visible;
   background:radial-gradient(ellipse at 50% 35%,color-mix(in srgb,var(--felt1) 92%,#fff),var(--felt2));
   box-shadow:inset 0 0 0 2px #0006,inset 0 8px 22px #0009,0 0 0 2px var(--w3),0 7px 0 2px var(--w2),0 13px 0 2px #1a0d05,0 28px 28px #000c;
