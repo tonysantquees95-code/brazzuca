@@ -25,6 +25,9 @@ const css=el('style');css.textContent=`
 .bzc input:focus{outline:3px solid #ffd24a}
 .bzbt{display:block;width:100%;min-height:50px;margin-top:14px;border-radius:14px;font-weight:900;font-size:16px;color:#fff;background:linear-gradient(#3fbf78,#14774a);box-shadow:inset 0 2px 0 #fff5,0 4px 0 #09452a}
 .bzbt:disabled{opacity:.6}
+.bzlinha{display:flex;gap:8px}
+.bzlinha input{flex:1;min-width:0}
+.bzver{flex:none;min-height:46px;padding:0 14px;border-radius:12px;border:2px solid #a8713f;background:#ffffff14;color:#e8d3ae;font-weight:800}
 .bzbt.sec{background:#ffffff14;border:2px solid #ffffff55;box-shadow:none}
 .bzlink{display:block;margin:14px auto 0;text-decoration:underline;color:#e8d3ae;font-size:13px}
 #bzsecao .bzmsg{color:#ffd24a}
@@ -58,12 +61,16 @@ let criando=false;
 const abaEntrar=el('button',{type:'button',textContent:'Entrar'}),abaCriar=el('button',{type:'button',textContent:'Criar conta'});
 const nome=campo('Seu nome',{id:'bzNome',autocomplete:'name',maxLength:80}),
   email=campo('E-mail',{id:'bzEmail',type:'email',autocomplete:'email',required:true,inputMode:'email'}),
-  senha=campo('Senha (8 caracteres ou mais)',{id:'bzSenha',type:'password',required:true}),
+  senha=campo('Senha (8 caracteres ou mais)',{id:'bzSenha',type:'password',required:true,placeholder:'Sua senha do Vetorial ID'}),
   pin=campo('Senha de recuperação (6 números)',{id:'bzPin',type:'password',inputMode:'numeric',maxLength:6}),
   pin2=campo('Repita os 6 números',{id:'bzPin2',type:'password',inputMode:'numeric',maxLength:6}),
   perg=campo('Pergunta secreta (escreva a sua)',{id:'bzPerg',maxLength:120,placeholder:'Ex.: nome do meu primeiro cachorro?'}),
   resp=campo('Resposta',{id:'bzResp',type:'password',maxLength:80}),
   resp2=campo('Repita a resposta',{id:'bzResp2',type:'password',maxLength:80});
+const verSenha=el('button',{type:'button',className:'bzver',textContent:'Mostrar'});
+verSenha.setAttribute('aria-pressed','false');
+verSenha.onclick=()=>{const mostrar=senha.i.type==='password';senha.i.type=mostrar?'text':'password';verSenha.textContent=mostrar?'Ocultar':'Mostrar';verSenha.setAttribute('aria-pressed',String(mostrar))};
+senha.caixa.append(el('div',{className:'bzlinha'},[senha.i,verSenha]));
 const soCriar=[nome,pin,pin2,perg,resp,resp2];
 const enviar=el('button',{className:'bzbt',type:'submit'}),msg=el('div',{className:'bzmsg'});
 msg.setAttribute('role','status');
@@ -77,6 +84,7 @@ function modo(c){
   for(const f of soCriar)f.caixa.hidden=!c;
   esqueci.hidden=c;enviar.textContent=c?'Criar conta e jogar':'Entrar';msg.textContent='';
   senha.i.autocomplete=c?'new-password':'current-password';
+  senha.i.type='password';verSenha.textContent='Mostrar';verSenha.setAttribute('aria-pressed','false');
 }
 abaEntrar.onclick=()=>modo(false);abaCriar.onclick=()=>modo(true);
 esqueci.onclick=()=>abrirFora(SERVIDOR+'/id?plataforma=web');
