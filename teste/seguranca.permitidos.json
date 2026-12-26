@@ -70,5 +70,23 @@
   "arquivo": "web/xadrez.js",
   "trecho": "insertAdjacentHTML",
   "motivo": "Desenho do tabuleiro/peças com textos fixos, símbolos e números da partida; nenhum nome digitado, apelido do online ou conteúdo do servidor é interpolado aqui (nomes vão por textContent ou escHtml em index.html)."
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/vetorial-kit/web.js",
+  "trecho": "veu.innerHTML = `<div class=\"vk-caixa\">${html}</div>`",
+  "motivo": "Cópia conferida do vetorial-kit (versão sem React, mude só no repositório vetorial-kit): HTML montado pelo próprio kit, com todo texto passado por escapar(); nada digitado ou vindo do servidor entra cru"
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/vetorial-kit/web.js",
+  "trecho": "caixa.innerHTML = `<div class=\"vk-passos\"",
+  "motivo": "Cópia conferida do vetorial-kit (versão sem React, mude só no repositório vetorial-kit): HTML montado pelo próprio kit, com todo texto passado por escapar(); nada digitado ou vindo do servidor entra cru"
+ },
+ {
+  "regra": "html",
+  "arquivo": "web/vetorial-kit/web.js",
+  "trecho": "botao.innerHTML = `${svgIcone(\"instalar\", 18)}",
+  "motivo": "Cópia conferida do vetorial-kit (versão sem React, mude só no repositório vetorial-kit): HTML montado pelo próprio kit, com todo texto passado por escapar(); nada digitado ou vindo do servidor entra cru"
  }
 ]
