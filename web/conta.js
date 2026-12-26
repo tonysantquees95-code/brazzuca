@@ -110,7 +110,11 @@ aviso.setAttribute('role','status');
 const atualizar=el('button',{className:'bzbt',type:'button',textContent:'Atualizar o app',hidden:!nativo});
 const feedback=el('button',{className:'bzbt sec',type:'button',textContent:'Enviar feedback / Reportar erro'});
 const sair=el('button',{className:'bzbt sec',type:'button',textContent:'Sair da conta'});
-const secao=el('div',{id:'bzsecao'},[el('div',{className:'bzc'},[quem,atualizar,barra,aviso,feedback,sair,el('p',{textContent:'Versão '+versao})])]);
+const novas=el('button',{className:'bzbt sec',type:'button',textContent:'O que há de novo'});
+const rever=el('button',{className:'bzbt sec',type:'button',textContent:'Rever o guia de boas-vindas'});
+novas.onclick=()=>{if(window.BZSuite)window.BZSuite.novidades()};
+rever.onclick=()=>{if(window.BZSuite)window.BZSuite.guia()};
+const secao=el('div',{id:'bzsecao'},[el('div',{className:'bzc'},[quem,atualizar,barra,aviso,novas,rever,feedback,sair,el('p',{textContent:'Versão '+versao})])]);
 $('tabAjustes').append(el('h2',{textContent:'Conta e app'}),secao);
 feedback.onclick=()=>abrirFora(`${SERVIDOR}/feedback?app=brazzuca&v=${encodeURIComponent(versao)}&p=${nativo?'android':'web'}`);
 sair.onclick=async()=>{
@@ -131,22 +135,9 @@ window.BZAtualizacao=(estado,pct)=>{
 };
 
 // ---------------------------------------------------------------- atalho na tela inicial (só na web)
+// O botão Instalar vem do vetorial-kit (suite.js); aqui fica só a cópia para usar sem internet.
 const emTelaCheia=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-if(!nativo&&!emTelaCheia){
-  let pedido=null;
-  const botao=el('button',{id:'bzinstalar',type:'button',textContent:'⤓ Instalar'});
-  const comoFazer=el('div',{className:'bzmsg'});
-  document.querySelector('#menu .wrap').prepend(botao);secao.firstChild.prepend(comoFazer);
-  addEventListener('beforeinstallprompt',e=>{e.preventDefault();pedido=e});
-  addEventListener('appinstalled',()=>{botao.hidden=true;comoFazer.textContent=''});
-  botao.onclick=async()=>{
-    if(!pedido)window.BZP.irPara('ajustes');
-    if(pedido){pedido.prompt();await pedido.userChoice;pedido=null;return}
-    comoFazer.textContent=/iPhone|iPad|iPod/i.test(navigator.userAgent)?'No Safari: toque em Compartilhar e em “Adicionar à Tela de Início”.':'No menu ⋮ do navegador, toque em “Adicionar à tela inicial”.';
-    secao.scrollIntoView({behavior:'smooth',block:'center'});
-  };
-  if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-}
+if(!nativo&&!emTelaCheia&&'serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 // ---------------------------------------------------------------- voltar do aparelho: anda uma tela; no menu, deixa o Android fechar
 window.BZVoltar=()=>{
@@ -164,6 +155,7 @@ window.BZVoltar=()=>{
 function mostrar(){
   const t=ler('bz-token');
   portao.hidden=!!t;quem.textContent=t?'Conta: '+ler('bz-email'):'';
+  if(t)dispatchEvent(new Event('bz-conta')); // suite.js mostra o guia ou as novidades depois da entrada
   if(!t){modo(false);if(window.BZFX)window.BZFX.hush()}
 }
 // Com internet, confere se a conta ainda vale e renova o acesso; sem internet o jogo continua.
