@@ -132,7 +132,7 @@ function pintar(){
 
 /* ---------- abas do menu ---------- */
 let aba='jogos';
-const ICONES={jogos:'<rect x="7" y="9" width="22" height="30" rx="4"/><rect x="21" y="13" width="20" height="28" rx="4"/>',perfil:'<circle cx="24" cy="17" r="8"/><path d="M9 41q2-14 15-14t15 14"/>',ajustes:'<path d="M8 14h32M8 24h32M8 34h32"/><circle cx="18" cy="14" r="4"/><circle cx="32" cy="24" r="4"/><circle cx="16" cy="34" r="4"/>'};
+const ICONES={jogos:'<rect x="7" y="9" width="22" height="30" rx="4"/><rect x="21" y="13" width="20" height="28" rx="4"/>',perfil:'<circle cx="24" cy="17" r="8"/><path d="M9 41q2-14 15-14t15 14"/>',ajustes:'<path stroke-linejoin="round" d="M37.9 20.2L43.3 20.9L43.3 27.1L37.9 27.8L36.5 31.1L39.9 35.5L35.5 39.9L31.1 36.5L27.8 37.9L27.1 43.3L20.9 43.3L20.2 37.9L16.9 36.5L12.5 39.9L8.1 35.5L11.5 31.1L10.1 27.8L4.7 27.1L4.7 20.9L10.1 20.2L11.5 16.9L8.1 12.5L12.5 8.1L16.9 11.5L20.2 10.1L20.9 4.7L27.1 4.7L27.8 10.1L31.1 11.5L35.5 8.1L39.9 12.5L36.5 16.9Z"/><circle cx="24" cy="24" r="6"/>'};
 function irPara(id){
   aba=id;
   for(const k of Object.keys(ICONES)){$('tab'+k[0].toUpperCase()+k.slice(1)).hidden=k!==id}

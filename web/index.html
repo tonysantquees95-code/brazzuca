@@ -18,6 +18,13 @@ button:focus-visible{outline:3px solid #fff;outline-offset:1px}
 #app{height:100vh;height:100dvh;max-width:760px;margin:auto;display:flex;flex-direction:column;padding:calc(6px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));gap:8px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<link rel="stylesheet" href="vetorial-kit/tema.css">
+<style>
+/* vetorial-kit: as caixas comuns da suíte (guia, novidades, instalar) com as cores do boteco */
+:root{--vk-fundo:var(--bg);--vk-painel:#2b1d13;--vk-texto:var(--cream);--vk-suave:var(--muted);--vk-borda:var(--w3);--vk-destaque:var(--gold);--vk-sobre-destaque:var(--ink);--vk-ok:var(--green);--vk-melhoria:#ff9d5c;--vk-raio:22px}
+.vk-veu{z-index:3500}
+.vk-caixa{border-width:2px;background:linear-gradient(#3b2616,#24170e)}
+</style>
 </head>
 <body>
 <style>
@@ -1582,6 +1589,7 @@ body .game em{transition:scale .12s}
 <script src="maquete.js"></script>
 <script src="mesa3d.js"></script>
 <script src="misterio.js"></script>
+<script type="module" src="suite.js"></script>
 <style>#jongLevel{gap:10px}#jongLevel button{min-height:30px;padding:2px 14px;font-size:12px}</style>
 <style id="modos">
 .optbar{display:flex;gap:10px;align-items:center;justify-content:space-between;width:100%;max-width:420px;margin:0 auto;min-height:34px;padding:3px 4px 3px 14px;border-radius:99px;border:2px solid #ffffff55;background:#0007;color:#fff;font-weight:800;font-size:12.5px;text-align:left;line-height:1.15}
